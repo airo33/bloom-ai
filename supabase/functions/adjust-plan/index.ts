@@ -20,7 +20,7 @@ interface RequestBody {
   language?: string;
 }
 
-// Same model as generate-plan (configurable via GROQ_PLAN_MODEL, with
+// Same model as generate-plan (configurable via ANTHROPIC_PLAN_MODEL, with
 // automatic fallback to FALLBACK_MODEL if it's decommissioned).
 const MODEL = PLAN_MODEL;
 
@@ -101,7 +101,7 @@ Deno.serve(async (req: Request) => {
     const resp = await callLLM({
       model: MODEL,
       fallbackModels: [FALLBACK_MODEL],
-      maxTokens: 6000,
+      maxTokens: 12000,
       messages: [
         { role: 'system', content: SYSTEM_PROMPT + languageDirective(body.language) },
         { role: 'user', content: buildPrompt(body) },

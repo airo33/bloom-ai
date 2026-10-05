@@ -1,27 +1,27 @@
-// LLM provider abstraction. Currently wired to Groq's OpenAI-compatible
-// chat completions endpoint. Model IDs are read from secrets (see below) so
-// Groq's frequent model rotations/decommissions are a config change, not a
-// code deploy. The shape is OpenAI-compatible so swapping to Anthropic /
-// OpenAI / OpenRouter later is one helper.
+// LLM provider abstraction. Wired to Anthropic's Messages API (Claude).
+// Model IDs are read from secrets (see below) so swapping to a different
+// Claude model tier is a config change, not a code deploy.
+//
+// Callers still speak the common chat shape (role: system/user/assistant,
+// content: string or text/image parts). This module converts that to
+// Anthropic's format: the system prompt becomes a top-level `system` field,
+// and image_url data URLs become base64 image blocks.
 
-const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
+const ANTHROPIC_URL = 'https://api.anthropic.com/v1/messages';
+const ANTHROPIC_VERSION = '2023-06-01';
 
-// Model IDs, resolved from secrets with last-known-good defaults. Override any
-// of these without redeploying code, e.g.:
-//   supabase secrets set GROQ_PLAN_MODEL=llama-3.3-70b-versatile
-// Whenever Groq decommissions a model (returns 404 model_not_found) or an
-// account's TPM ceiling makes it unreliable, update the matching secret.
-// callLLM() also falls back to FALLBACK_MODEL automatically so plan
-// generation degrades to a working model instead of the static fallback.
-// Defaults are the models this Groq account actually has access to (verified
-// via the models endpoint — this key has NO Llama access, only gpt-oss/qwen).
-export const PLAN_MODEL = Deno.env.get('GROQ_PLAN_MODEL')?.trim() || 'openai/gpt-oss-120b';
-export const CHAT_MODEL = Deno.env.get('GROQ_CHAT_MODEL')?.trim() || 'openai/gpt-oss-20b';
+// Model IDs, resolved from secrets with sensible defaults. Override without
+// redeploying, e.g.:
+//   supabase secrets set ANTHROPIC_PLAN_MODEL=claude-opus-5-5
+// Defaults: Sonnet for plan generation and photo analysis (quality matters),
+// Haiku for fast, cheap chat replies.
+export const PLAN_MODEL = Deno.env.get('ANTHROPIC_PLAN_MODEL')?.trim() || 'claude-sonnet-5';
+export const CHAT_MODEL =
+  Deno.env.get('ANTHROPIC_CHAT_MODEL')?.trim() || 'claude-haiku-4-5-20251001';
 export const FALLBACK_MODEL =
-  Deno.env.get('GROQ_FALLBACK_MODEL')?.trim() || 'openai/gpt-oss-20b';
-// Vision is a separate lineup from text models on Groq — used only when a
-// chat message includes a photo.
-export const VISION_MODEL = Deno.env.get('GROQ_VISION_MODEL')?.trim() || 'qwen/qwen3.8-27b';
+  Deno.env.get('ANTHROPIC_FALLBACK_MODEL')?.trim() || 'claude-haiku-4-5-20251001';
+// Claude models accept image input natively.
+export const VISION_MODEL = Deno.env.get('ANTHROPIC_VISION_MODEL')?.trim() || 'claude-sonnet-5';
 
 /** A plain text segment of a message. */
 export interface TextContentPart {
@@ -36,9 +36,8 @@ export interface ImageContentPart {
 }
 
 /**
- * Message content is either a plain string (the common text case) or, for
- * vision requests, an OpenAI-compatible array of text/image parts. Groq's
- * chat/completions endpoint accepts this array verbatim on vision models.
+ * Message content is either a plain string (the common text case) or an array
+ * of text/image parts (vision requests).
  */
 export type MessageContent = string | Array<TextContentPart | ImageContentPart>;
 
@@ -52,15 +51,13 @@ export interface CallOptions {
   maxTokens: number;
   messages: MessagePart[];
   temperature?: number;
-  /** When true, sends response_format={type:'json_object'} so the model
-   *  guarantees valid JSON output. Groq supports this on most models. */
+  /** When true, asks for JSON-only output. Anthropic has no JSON-mode flag, so
+   *  this appends an instruction to the system prompt; parseJsonFromLLM()
+   *  still handles stray fences/prose. */
   jsonMode?: boolean;
   /** Models to try (in order) if `model` fails because it's unavailable
-   *  (404/model_not_found) or because this account's rate/TPM ceiling for
-   *  that model is too tight for the request (429/413). Lets a
-   *  decommissioned or over-tight primary model degrade to a working one
-   *  instead of failing outright -- e.g. plan generation falling through
-   *  to the static fallback plan for every user. */
+   *  (404 not_found) or rate limited (429). Lets an unavailable or over-limit
+   *  primary model degrade to a working one instead of failing outright. */
   fallbackModels?: string[];
 }
 
@@ -72,91 +69,133 @@ export interface LLMResponse {
   };
 }
 
-/** Raw OpenAI-compatible chat response shape we care about. */
-interface OpenAICompatResponse {
-  choices: Array<{ message: { content: string } }>;
-  usage: { prompt_tokens: number; completion_tokens: number };
+/** Anthropic Messages API response shape we care about. */
+interface AnthropicResponse {
+  content: Array<{ type: string; text?: string }>;
+  usage: { input_tokens: number; output_tokens: number };
+}
+
+type AnthropicImageBlock =
+  | { type: 'image'; source: { type: 'base64'; media_type: string; data: string } }
+  | { type: 'image'; source: { type: 'url'; url: string } };
+type AnthropicContentBlock = { type: 'text'; text: string } | AnthropicImageBlock;
+
+/** Converts a data: URL or https URL into an Anthropic image block. */
+function toImageBlock(url: string): AnthropicImageBlock {
+  const m = url.match(/^data:([^;]+);base64,(.*)$/s);
+  if (m) {
+    return { type: 'image', source: { type: 'base64', media_type: m[1], data: m[2] } };
+  }
+  return { type: 'image', source: { type: 'url', url } };
+}
+
+function toAnthropicContent(content: MessageContent): string | AnthropicContentBlock[] {
+  if (typeof content === 'string') return content;
+  return content.map((part): AnthropicContentBlock => {
+    if (part.type === 'text') return { type: 'text', text: part.text };
+    return toImageBlock(part.image_url.url);
+  });
 }
 
 export async function callLLM(opts: CallOptions): Promise<LLMResponse> {
   // Defensively sanitize the API key. HTTP headers are ByteStrings — they
   // can't contain newlines, carriage returns, smart quotes or anything
-  // outside 0x20-0x7E. We strip whitespace at the edges, then any char
-  // outside the printable-ASCII range so a copy-pasted key with a stray
-  // unicode character still works.
-  const rawKey = Deno.env.get('GROQ_API_KEY') ?? '';
+  // outside 0x20-0x7E.
+  const rawKey = Deno.env.get('ANTHROPIC_API_KEY') ?? '';
   const apiKey = rawKey.trim().replace(/[^\x20-\x7E]/g, '');
 
   if (!apiKey) {
     throw new Error(
-      `GROQ_API_KEY not configured (raw length=${rawKey.length}, cleaned length=${apiKey.length})`,
+      `ANTHROPIC_API_KEY not configured (raw length=${rawKey.length}, cleaned length=${apiKey.length})`,
     );
   }
   if (apiKey.length < 20) {
     throw new Error(
-      `GROQ_API_KEY looks too short (cleaned length=${apiKey.length}). ` +
-        `Make sure you set the full secret with: supabase secrets set GROQ_API_KEY=gsk_...`,
+      `ANTHROPIC_API_KEY looks too short (cleaned length=${apiKey.length}). ` +
+        `Set the full secret with: supabase secrets set ANTHROPIC_API_KEY=sk-ant-...`,
     );
   }
-  if (!apiKey.startsWith('gsk_')) {
+  if (!apiKey.startsWith('sk-ant-')) {
     throw new Error(
-      `GROQ_API_KEY format unexpected (starts with "${apiKey.slice(0, 4)}"). ` +
-        `Groq keys start with "gsk_". Did you paste the wrong key?`,
+      `ANTHROPIC_API_KEY format unexpected (starts with "${apiKey.slice(0, 6)}"). ` +
+        `Anthropic keys start with "sk-ant-". Did you paste the wrong key?`,
     );
   }
 
-  // Try the primary model, then any fallbacks — but only fall through when
-  // the failure looks model-specific (unavailable, or this account's rate/
-  // TPM ceiling for that model is too tight for the request). Other
-  // failures (auth, server error) aren't model-specific, so we surface
-  // them immediately rather than masking them behind a fallback.
+  // Anthropic takes the system prompt as a top-level field, not a message.
+  const systemParts = opts.messages
+    .filter((m) => m.role === 'system')
+    .map((m) => (typeof m.content === 'string' ? m.content : ''));
+  if (opts.jsonMode) {
+    systemParts.push('Respond with a single valid JSON object and nothing else.');
+  }
+  const system = systemParts.filter(Boolean).join('\n\n');
+
+  const messages = opts.messages
+    .filter((m) => m.role !== 'system')
+    .map((m) => ({
+      role: m.role as 'user' | 'assistant',
+      content: toAnthropicContent(m.content),
+    }));
+
+  // Try the primary model, then any fallbacks — but only fall through when the
+  // failure looks model-specific (not found) or rate limited. Other failures
+  // (auth, server error) aren't model-specific, so we surface them immediately.
   const models = [opts.model, ...(opts.fallbackModels ?? [])].filter(Boolean);
   let lastError = '';
 
   for (let i = 0; i < models.length; i++) {
     const model = models[i];
+    // No `temperature`: some current Claude models reject it as deprecated, so
+    // we rely on the model default. `opts.temperature` is kept for call-site
+    // compatibility but intentionally not sent.
+    // Extended thinking is off: these are structured-output tasks, and on
+    // some Claude models thinking can consume the whole max_tokens budget
+    // before any text is produced.
     const body: Record<string, unknown> = {
       model,
       max_tokens: opts.maxTokens,
-      messages: opts.messages,
-      temperature: opts.temperature ?? 0.7,
+      messages,
+      thinking: { type: 'disabled' },
     };
-    if (opts.jsonMode) {
-      body.response_format = { type: 'json_object' };
-    }
+    if (system) body.system = system;
 
-    const resp = await fetch(GROQ_URL, {
+    const resp = await fetch(ANTHROPIC_URL, {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
+        'x-api-key': apiKey,
+        'anthropic-version': ANTHROPIC_VERSION,
+        'content-type': 'application/json',
       },
       body: JSON.stringify(body),
     });
 
     if (resp.ok) {
-      const data = (await resp.json()) as OpenAICompatResponse;
-      const text = data.choices?.[0]?.message?.content ?? '';
+      const data = (await resp.json()) as AnthropicResponse & { stop_reason?: string };
+      const text = (data.content ?? [])
+        .filter((b) => b.type === 'text' && typeof b.text === 'string')
+        .map((b) => b.text)
+        .join('');
+      if (!text) {
+        const types = (data.content ?? []).map((b) => b.type).join(',') || 'none';
+        throw new Error(
+          `Anthropic returned no text (model ${model}, stop_reason=${data.stop_reason ?? '?'}, blocks=${types})`,
+        );
+      }
       return {
         text,
         usage: {
-          input_tokens: data.usage?.prompt_tokens ?? 0,
-          output_tokens: data.usage?.completion_tokens ?? 0,
+          input_tokens: data.usage?.input_tokens ?? 0,
+          output_tokens: data.usage?.output_tokens ?? 0,
         },
       };
     }
 
     const text = await resp.text();
-    lastError = `Groq API ${resp.status} (model ${model}): ${text}`;
+    lastError = `Anthropic API ${resp.status} (model ${model}): ${text}`;
     const modelUnavailable =
-      resp.status === 404 || /model_not_found|does not exist|do not have access/i.test(text);
-    // A 429/413 tokens-per-minute ceiling is specific to that model+account
-    // combo (e.g. a large model's on-demand TPM limit being tighter than
-    // the request), not a blanket "Groq is down" failure -- worth trying a
-    // smaller fallback model rather than giving up immediately.
-    const rateLimited =
-      (resp.status === 429 || resp.status === 413) &&
-      /rate_limit|tokens per minute|TPM/i.test(text);
+      resp.status === 404 || /not_found_error|model.*not found/i.test(text);
+    const rateLimited = resp.status === 429 || /rate_limit_error/i.test(text);
     const hasNext = i < models.length - 1;
     if ((modelUnavailable || rateLimited) && hasNext) {
       console.warn(

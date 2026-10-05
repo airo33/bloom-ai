@@ -1,7 +1,7 @@
 // supabase/functions/chat-physio/index.ts
 //
 // AI Physio chat — short back-and-forth conversation grounded on the user's
-// plan. Uses Llama 3.1 8B Instant on Groq for low-latency chat.
+// plan. Uses Claude (model = ANTHROPIC_CHAT_MODEL secret) for low-latency chat.
 
 import { preflight, json } from '../_shared/cors.ts';
 import {

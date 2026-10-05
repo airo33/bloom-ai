@@ -1,7 +1,7 @@
 // supabase/functions/generate-plan/index.ts
 //
-// Generates a personalized rehab plan via Groq (model = GROQ_PLAN_MODEL secret,
-// with automatic fallback if it's decommissioned).
+// Generates a personalized rehab plan via Claude (model = ANTHROPIC_PLAN_MODEL
+// secret, with automatic fallback if it's decommissioned).
 // Input: { name, age, fitnessLevel, injury }
 // Output: a RehabPlan JSON matching src/types/plan.ts
 
@@ -37,7 +37,7 @@ function languageDirective(code?: string): string {
 }
 
 // Plan generation needs strong structured-JSON + clinical reasoning, so it uses
-// the larger PLAN_MODEL (configurable via the GROQ_PLAN_MODEL secret), with an
+// the larger PLAN_MODEL (configurable via the ANTHROPIC_PLAN_MODEL secret), with an
 // automatic fallback to FALLBACK_MODEL if that model is ever decommissioned.
 const MODEL = PLAN_MODEL;
 
@@ -307,7 +307,7 @@ Deno.serve(async (req: Request) => {
     const resp = await callLLM({
       model: MODEL,
       fallbackModels: [FALLBACK_MODEL],
-      maxTokens: 6000,
+      maxTokens: 12000,
       messages: [
         { role: 'system', content: SYSTEM_PROMPT + languageDirective(body.language) },
         { role: 'user', content: buildPrompt(body) },
