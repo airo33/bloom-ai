@@ -10,7 +10,10 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.airo33.recova",
-      "usesAppleSignIn": true
+      "usesAppleSignIn": true,
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "package": "com.airo33.recova",
@@ -52,7 +55,8 @@
         "expo-image-picker",
         {
           "photosPermission": "Bloom AI uses your photos so you can share an injury photo with the AI coach.",
-          "cameraPermission": "Bloom AI uses your camera so you can take an injury photo for the AI coach."
+          "cameraPermission": "Bloom AI uses your camera so you can take an injury photo for the AI coach.",
+          "microphonePermission": false
         }
       ],
       "expo-web-browser"

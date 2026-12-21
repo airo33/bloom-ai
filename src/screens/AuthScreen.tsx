@@ -16,11 +16,9 @@ import { useTheme, font } from '../theme';
 import Button from '../components/Button';
 import Input from '../components/Input';
 import Logo from '../components/Logo';
-import GoogleIcon from '../components/GoogleIcon';
 import {
   signInWithEmail,
   signUpWithEmail,
-  signInWithGoogle,
   signInWithApple,
   isAppleSignInAvailable,
 } from '../lib/auth';
@@ -38,7 +36,7 @@ export default function AuthScreen() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [oauthBusy, setOauthBusy] = useState<'google' | 'apple' | null>(null);
+  const [oauthBusy, setOauthBusy] = useState<'apple' | null>(null);
   const [appleAvailable, setAppleAvailable] = useState(false);
 
   const onPrimary = theme.scheme === 'dark' ? '#0A0A0A' : '#FFFFFF';
@@ -46,20 +44,6 @@ export default function AuthScreen() {
   useEffect(() => {
     isAppleSignInAvailable().then(setAppleAvailable);
   }, []);
-
-  const handleGoogleSignIn = useCallback(async () => {
-    setError(null);
-    setOauthBusy('google');
-    try {
-      await signInWithGoogle();
-      track('user_signed_in', { method: 'google' });
-    } catch (e) {
-      if (e instanceof Error && e.name === 'AuthCancelled') return;
-      setError(t('auth.errOAuthFailed'));
-    } finally {
-      setOauthBusy(null);
-    }
-  }, [t]);
 
   const handleAppleSignIn = useCallback(async () => {
     setError(null);
@@ -169,44 +153,23 @@ export default function AuthScreen() {
             />
           )}
 
-          <Pressable
-            onPress={handleGoogleSignIn}
-            disabled={busy || !!oauthBusy}
-            style={({ pressed }) => ({
-              height: 50,
-              borderRadius: 14,
-              borderWidth: 1,
-              borderColor: theme.colors.bo,
-              backgroundColor: theme.colors.card,
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 10,
-              marginBottom: 20,
-              opacity: pressed || oauthBusy ? 0.7 : 1,
-            })}
-          >
-            <GoogleIcon size={18} />
-            <Text style={{ fontSize: 15, fontWeight: '600', color: theme.colors.th }}>
-              {t('auth.continueWithGoogle')}
-            </Text>
-          </Pressable>
-
-          <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 20 }}>
-            <View style={{ flex: 1, height: 1, backgroundColor: theme.colors.bo }} />
-            <Text
-              style={{
-                fontSize: 12,
-                color: theme.colors.tm,
-                marginHorizontal: 10,
-                textTransform: 'uppercase',
-                letterSpacing: 0.5,
-              }}
-            >
-              {t('auth.orDivider')}
-            </Text>
-            <View style={{ flex: 1, height: 1, backgroundColor: theme.colors.bo }} />
-          </View>
+          {appleAvailable && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 20 }}>
+              <View style={{ flex: 1, height: 1, backgroundColor: theme.colors.bo }} />
+              <Text
+                style={{
+                  fontSize: 12,
+                  color: theme.colors.tm,
+                  marginHorizontal: 10,
+                  textTransform: 'uppercase',
+                  letterSpacing: 0.5,
+                }}
+              >
+                {t('auth.orDivider')}
+              </Text>
+              <View style={{ flex: 1, height: 1, backgroundColor: theme.colors.bo }} />
+            </View>
+          )}
 
           {mode === 'signup' && (
             <>
