@@ -6,9 +6,11 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
+    "scheme": "bloomai",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.airo33.recova"
+      "bundleIdentifier": "com.airo33.recova",
+      "usesAppleSignIn": true
     },
     "android": {
       "package": "com.airo33.recova",
@@ -52,7 +54,8 @@
           "photosPermission": "Bloom AI uses your photos so you can share an injury photo with the AI coach.",
           "cameraPermission": "Bloom AI uses your camera so you can take an injury photo for the AI coach."
         }
-      ]
+      ],
+      "expo-web-browser"
     ],
     "extra": {
       "eas": {

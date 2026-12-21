@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import {
   View,
   Text,
@@ -9,13 +9,21 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Mail, Lock, User as UserIcon, ArrowRight, Eye, EyeOff } from 'lucide-react-native';
+import * as AppleAuthentication from 'expo-apple-authentication';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { useTheme, font } from '../theme';
 import Button from '../components/Button';
 import Input from '../components/Input';
 import Logo from '../components/Logo';
-import { signInWithEmail, signUpWithEmail } from '../lib/auth';
+import GoogleIcon from '../components/GoogleIcon';
+import {
+  signInWithEmail,
+  signUpWithEmail,
+  signInWithGoogle,
+  signInWithApple,
+  isAppleSignInAvailable,
+} from '../lib/auth';
 import { track } from '../lib/analytics';
 
 type Mode = 'signin' | 'signup';
@@ -30,10 +38,48 @@ export default function AuthScreen() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [oauthBusy, setOauthBusy] = useState<'google' | 'apple' | null>(null);
+  const [appleAvailable, setAppleAvailable] = useState(false);
 
   const onPrimary = theme.scheme === 'dark' ? '#0A0A0A' : '#FFFFFF';
 
+  useEffect(() => {
+    isAppleSignInAvailable().then(setAppleAvailable);
+  }, []);
+
+  const handleGoogleSignIn = useCallback(async () => {
+    setError(null);
+    setOauthBusy('google');
+    try {
+      await signInWithGoogle();
+      track('user_signed_in', { method: 'google' });
+    } catch (e) {
+      if (e instanceof Error && e.name === 'AuthCancelled') return;
+      setError(t('auth.errOAuthFailed'));
+    } finally {
+      setOauthBusy(null);
+    }
+  }, [t]);
+
+  const handleAppleSignIn = useCallback(async () => {
+    setError(null);
+    setOauthBusy('apple');
+    try {
+      await signInWithApple();
+      track('user_signed_in', { method: 'apple' });
+    } catch (e) {
+      // expo-apple-authentication throws this exact code when the user
+      // dismisses the native sheet — not a real error.
+      const code = (e as { code?: string } | null)?.code;
+      if (code === 'ERR_REQUEST_CANCELED') return;
+      setError(t('auth.errOAuthFailed'));
+    } finally {
+      setOauthBusy(null);
+    }
+  }, [t]);
+
   const submit = useCallback(async () => {
+    if (oauthBusy) return;
     setError(null);
 
     if (!email.trim() || !email.includes('@')) {
@@ -60,7 +106,7 @@ export default function AuthScreen() {
     } finally {
       setBusy(false);
     }
-  }, [mode, email, password, name, t]);
+  }, [mode, email, password, name, t, oauthBusy]);
 
   const switchMode = useCallback(() => {
     setMode((m) => (m === 'signin' ? 'signup' : 'signin'));
@@ -109,6 +155,59 @@ export default function AuthScreen() {
             {mode === 'signin' ? t('auth.signInSub') : t('auth.signUpSub')}
           </Text>
 
+          {appleAvailable && (
+            <AppleAuthentication.AppleAuthenticationButton
+              buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
+              buttonStyle={
+                theme.scheme === 'dark'
+                  ? AppleAuthentication.AppleAuthenticationButtonStyle.WHITE
+                  : AppleAuthentication.AppleAuthenticationButtonStyle.BLACK
+              }
+              cornerRadius={14}
+              style={{ height: 50, marginBottom: 10, opacity: oauthBusy ? 0.6 : 1 }}
+              onPress={handleAppleSignIn}
+            />
+          )}
+
+          <Pressable
+            onPress={handleGoogleSignIn}
+            disabled={busy || !!oauthBusy}
+            style={({ pressed }) => ({
+              height: 50,
+              borderRadius: 14,
+              borderWidth: 1,
+              borderColor: theme.colors.bo,
+              backgroundColor: theme.colors.card,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 10,
+              marginBottom: 20,
+              opacity: pressed || oauthBusy ? 0.7 : 1,
+            })}
+          >
+            <GoogleIcon size={18} />
+            <Text style={{ fontSize: 15, fontWeight: '600', color: theme.colors.th }}>
+              {t('auth.continueWithGoogle')}
+            </Text>
+          </Pressable>
+
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 20 }}>
+            <View style={{ flex: 1, height: 1, backgroundColor: theme.colors.bo }} />
+            <Text
+              style={{
+                fontSize: 12,
+                color: theme.colors.tm,
+                marginHorizontal: 10,
+                textTransform: 'uppercase',
+                letterSpacing: 0.5,
+              }}
+            >
+              {t('auth.orDivider')}
+            </Text>
+            <View style={{ flex: 1, height: 1, backgroundColor: theme.colors.bo }} />
+          </View>
+
           {mode === 'signup' && (
             <>
               <FieldLabel>{t('auth.nameLabel')}</FieldLabel>
@@ -119,7 +218,7 @@ export default function AuthScreen() {
                 placeholder={t('auth.namePlaceholder')}
                 autoCapitalize="words"
                 returnKeyType="next"
-                editable={!busy}
+                editable={!busy && !oauthBusy}
               />
               <View style={{ height: 14 }} />
             </>
@@ -135,7 +234,7 @@ export default function AuthScreen() {
             keyboardType="email-address"
             autoComplete="email"
             returnKeyType="next"
-            editable={!busy}
+            editable={!busy && !oauthBusy}
           />
 
           <View style={{ height: 14 }} />
@@ -151,7 +250,7 @@ export default function AuthScreen() {
             autoComplete={mode === 'signup' ? 'new-password' : 'password'}
             returnKeyType="go"
             onSubmitEditing={submit}
-            editable={!busy}
+            editable={!busy && !oauthBusy}
             rightSlot={
               <Pressable
                 onPress={() => setShowPassword((s) => !s)}
@@ -194,6 +293,7 @@ export default function AuthScreen() {
             title={mode === 'signin' ? t('auth.signIn') : t('auth.createAccount')}
             onPress={submit}
             loading={busy}
+            disabled={!!oauthBusy}
             icon={
               busy ? undefined : <ArrowRight size={18} color={onPrimary} strokeWidth={2.5} />
             }
@@ -201,7 +301,7 @@ export default function AuthScreen() {
 
           <Pressable
             onPress={switchMode}
-            disabled={busy}
+            disabled={busy || !!oauthBusy}
             style={({ pressed }) => ({
               marginTop: 18,
               alignSelf: 'center',
