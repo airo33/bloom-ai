@@ -16,6 +16,10 @@ type PostHogInstance = {
   capture: (event: string, props?: Record<string, unknown>) => void;
   reset: () => void;
   screen: (name: string, props?: Record<string, unknown>) => void;
+  logger: Record<
+    'info' | 'warn' | 'error',
+    (body: string, attributes?: Record<string, unknown>) => void
+  >;
 };
 
 let instance: PostHogInstance | null = null;
@@ -35,8 +39,12 @@ export async function setupAnalytics(): Promise<void> {
   initialized = true;
 
   if (!POSTHOG_KEY) {
-    // eslint-disable-next-line no-console
-    console.log('[analytics] disabled — no EXPO_PUBLIC_POSTHOG_KEY');
+    if (__DEV__) {
+      // eslint-disable-next-line no-console
+      console.error(
+        'EXPO_PUBLIC_POSTHOG_KEY variable required by PostHog is missing or un-configured, this causes events to be silently missed. This error stops appearing once EXPO_PUBLIC_POSTHOG_KEY is configured',
+      );
+    }
     return;
   }
   const sdk = loadSdk();
@@ -49,7 +57,21 @@ export async function setupAnalytics(): Promise<void> {
       host: POSTHOG_HOST,
       enableSessionReplay: false,
       defaultOptIn: true,
+      // Global error tracking: uncaught JS exceptions and unhandled promise
+      // rejections are captured by the SDK's own handlers.
+      errorTracking: {
+        autocapture: {
+          uncaughtExceptions: true,
+          unhandledRejections: true,
+        },
+      },
+      // Log capture: only lines emitted through log() below are sent.
+      logs: {
+        serviceName: 'bloom-ai',
+        environment: __DEV__ ? 'development' : 'production',
+      },
     });
+    log('info', 'analytics ready', { platform: Platform.OS });
     // eslint-disable-next-line no-console
     console.log('[analytics] PostHog ready');
   } catch (err) {
@@ -74,6 +96,24 @@ export function track(event: string, props?: Record<string, unknown>): void {
   if (!instance) return;
   try {
     instance.capture(event, props);
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * Send a structured log line to PostHog Logs. Uses a dedicated path: the
+ * app's own console output is NOT exported. Never pass secrets, request
+ * bodies or user data in attributes. No-op if analytics not configured.
+ */
+export function log(
+  level: 'info' | 'warn' | 'error',
+  body: string,
+  attributes?: Record<string, unknown>,
+): void {
+  if (!instance) return;
+  try {
+    instance.logger[level](body, attributes);
   } catch {
     // ignore
   }

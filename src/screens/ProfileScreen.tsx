@@ -32,6 +32,7 @@ import {
 } from '../lib/notifications';
 import { useAuth, signOut, displayNameFor } from '../lib/auth';
 import { archivePlan, deleteAccount } from '../lib/api';
+import { track } from '../lib/analytics';
 import TimeInput from '../components/TimeInput';
 import type { RootStackParamList } from '../navigation/types';
 import type { SubscriptionTier, FitnessLevel } from '../types/plan';
@@ -106,6 +107,8 @@ export default function ProfileScreen() {
             // local user-scoped state, then sign Supabase out.
             await cancelAllReminders();
             clearUserData();
+            // Fire before signOut so the event is still attributed to the user.
+            track('user_signed_out');
             await signOut().catch(() => {});
           },
         },
@@ -137,6 +140,7 @@ export default function ProfileScreen() {
                     try {
                       await cancelAllReminders();
                       await deleteAccount();
+                      track('account_deleted');
                       clearUserData();
                       await signOut().catch(() => {});
                     } catch (e: unknown) {

@@ -4,6 +4,7 @@
 
 import { supabase } from './supabase';
 import { i18n } from './i18n';
+import { log } from './analytics';
 import type { RehabPlan, FitnessLevel } from '../types/plan';
 
 /**
@@ -110,14 +111,21 @@ export async function generatePlan(input: GeneratePlanInput): Promise<GeneratePl
     // status + machine-readable code so the caller can branch on e.g.
     // ApiError.code === 'not_an_injury' instead of fuzzy-matching strings.
     const { msg, code, status } = await extractFunctionsError(error);
+    log('warn', 'generate_plan failed', { status, code: code ?? null });
     throw new ApiError(status, msg, code);
   }
 
   if (!data || 'error' in data) {
     const d = data as { error?: string; message?: string } | null;
+    log('warn', 'generate_plan failed', { status: 502, code: d?.error ?? null });
     throw new ApiError(502, d?.message ?? d?.error ?? 'Unknown error', d?.error);
   }
 
+  log('info', 'generate_plan succeeded', {
+    model: data.model,
+    input_tokens: data.usage?.input_tokens ?? null,
+    output_tokens: data.usage?.output_tokens ?? null,
+  });
   return data;
 }
 
@@ -146,12 +154,15 @@ export async function adjustPlan(input: AdjustPlanInput): Promise<GeneratePlanRe
   );
   if (error) {
     const { msg, code, status } = await extractFunctionsError(error);
+    log('warn', 'adjust_plan failed', { status, code: code ?? null });
     throw new ApiError(status, msg, code);
   }
   if (!data || 'error' in data) {
     const d = data as { error?: string; message?: string } | null;
+    log('warn', 'adjust_plan failed', { status: 502, code: d?.error ?? null });
     throw new ApiError(502, d?.message ?? d?.error ?? 'Unknown error', d?.error);
   }
+  log('info', 'adjust_plan succeeded', { model: data.model });
   return data;
 }
 
@@ -232,6 +243,10 @@ export interface ChatResult {
   model: string;
 }
 
+// Groups every chat turn of this app run into one PostHog AI Observability
+// session (the chat has no conversation id of its own).
+const CHAT_SESSION_ID = `chat-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+
 /** Call the `chat-physio` Edge Function with current plan + history. */
 export async function chatPhysio(opts: {
   plan: RehabPlan | null;
@@ -243,7 +258,7 @@ export async function chatPhysio(opts: {
 }): Promise<ChatResult> {
   const { data, error } = await supabase.functions.invoke<ChatResult & { error?: string }>(
     'chat-physio',
-    { body: { ...opts, language: currentLanguage() } },
+    { body: { ...opts, language: currentLanguage(), sessionId: CHAT_SESSION_ID } },
   );
 
   if (error) {

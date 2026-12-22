@@ -1,11 +1,17 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { View, ActivityIndicator } from 'react-native';
-import { NavigationContainer, DefaultTheme, DarkTheme } from '@react-navigation/native';
+import {
+  NavigationContainer,
+  DefaultTheme,
+  DarkTheme,
+  createNavigationContainerRef,
+} from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import type { RootStackParamList } from './types';
 import { useTheme } from '../theme';
 import { useAppStore } from '../store/useAppStore';
 import { useAuth } from '../lib/auth';
+import { trackScreen } from '../lib/analytics';
 
 import AuthScreen from '../screens/AuthScreen';
 import WelcomeScreen from '../screens/WelcomeScreen';
@@ -31,6 +37,16 @@ export default function RootNavigator() {
   const plan = useAppStore((s) => s.plan);
   const tier = useAppStore((s) => s.subscriptionTier);
   const auth = useAuth();
+  const navRef = useRef(createNavigationContainerRef()).current;
+  const lastScreen = useRef<string | undefined>(undefined);
+
+  const reportScreen = () => {
+    const name = navRef.getCurrentRoute()?.name;
+    if (name && name !== lastScreen.current) {
+      lastScreen.current = name;
+      trackScreen(name);
+    }
+  };
 
   // Wait for both Zustand hydration AND the initial auth lookup so we
   // never flash the wrong stack.
@@ -63,6 +79,9 @@ export default function RootNavigator() {
 
   return (
     <NavigationContainer
+      ref={navRef}
+      onReady={reportScreen}
+      onStateChange={reportScreen}
       theme={{
         ...(theme.scheme === 'dark' ? DarkTheme : DefaultTheme),
         colors: {

@@ -28,6 +28,7 @@ import RecoveryScoreCard from '../components/RecoveryScoreCard';
 import AdaptationSuggestion from '../components/AdaptationSuggestion';
 import { computeRecoveryScore } from '../lib/recoveryScore';
 import { detectAdaptation } from '../lib/planAdaptation';
+import { track } from '../lib/analytics';
 import type { RootStackParamList } from '../navigation/types';
 
 const SUB_TIER_BADGE_KEY = {
@@ -501,7 +502,10 @@ export default function HomeScreen() {
                     toggleExerciseDone(ex.id);
                     // Only celebrate the not-done -> done direction so
                     // tapping to uncheck doesn't trigger the toast.
-                    if (!isDone) onTaskCompleted();
+                    if (!isDone) {
+                      track('exercise_completed', { category: ex.category, source: 'home' });
+                      onTaskCompleted();
+                    }
                   }}
                 />
               );

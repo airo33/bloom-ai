@@ -67,6 +67,7 @@ import {
   isIapMockMode,
   type OfferingPackage,
 } from '../lib/iap';
+import { track } from '../lib/analytics';
 import type { RootStackScreenProps } from '../navigation/types';
 
 const TIER_ICON: Record<PaidTierId, React.FC<{ size: number; color: string; strokeWidth?: number }>> = {
@@ -117,6 +118,7 @@ export default function SubscriptionScreen({
         Alert.alert('Purchase failed', result.error ?? 'Please try again.');
         return;
       }
+      track('subscription_started', { tier: selected });
       setSubscription(selected);
       navigation.replace('Main');
     } finally {
@@ -136,6 +138,7 @@ export default function SubscriptionScreen({
       if (result.entitlementActive) {
         // Without a customerInfo to inspect we default to monthly; the
         // entitlement detail can be wired up later if needed.
+        track('subscription_restored');
         setSubscription('monthly');
         navigation.replace('Main');
       } else {
@@ -147,6 +150,7 @@ export default function SubscriptionScreen({
   }, [busy, setSubscription, navigation]);
 
   const skipTrial = () => {
+    track('subscription_skipped');
     setSubscription('trial');
     navigation.replace('Main');
   };

@@ -7,8 +7,24 @@
 // Anthropic's format: the system prompt becomes a top-level `system` field,
 // and image_url data URLs become base64 image blocks.
 
+import { PostHog } from 'npm:posthog-node@6';
+
 const ANTHROPIC_URL = 'https://api.anthropic.com/v1/messages';
 const ANTHROPIC_VERSION = '2023-06-01';
+
+// PostHog AI Observability. Set the secrets with:
+//   supabase secrets set POSTHOG_API_KEY=<project token> POSTHOG_HOST=<ingestion host>
+// Without them the app keeps working and no LLM events are captured.
+const POSTHOG_API_KEY = Deno.env.get('POSTHOG_API_KEY');
+const POSTHOG_HOST = Deno.env.get('POSTHOG_HOST') || undefined;
+if (!POSTHOG_API_KEY && !Deno.env.get('DENO_DEPLOYMENT_ID')) {
+  console.warn(
+    'POSTHOG_API_KEY variable required by PostHog is missing or un-configured, this causes events to be silently missed. This error stops appearing once POSTHOG_API_KEY is configured',
+  );
+}
+const posthog = POSTHOG_API_KEY
+  ? new PostHog(POSTHOG_API_KEY, { host: POSTHOG_HOST, flushAt: 1, flushInterval: 0 })
+  : null;
 
 // Model IDs, resolved from secrets with sensible defaults. Override without
 // redeploying, e.g.:
@@ -59,6 +75,95 @@ export interface CallOptions {
    *  (404 not_found) or rate limited (429). Lets an unavailable or over-limit
    *  primary model degrade to a working one instead of failing outright. */
   fallbackModels?: string[];
+  /** PostHog AI Observability context. Build it with aiContextFromRequest(). */
+  posthog?: AiContext;
+}
+
+/** Identity + grouping for the `$ai_generation` events of one turn. */
+export interface AiContext {
+  /** Supabase user id (the JWT `sub`), the same id the app identifies with. */
+  distinctId?: string;
+  /** The conversation. null for one-shot workloads. */
+  sessionId: string | null;
+  /** One id per turn, shared by every model call (incl. fallbacks) in it. */
+  traceId: string;
+  /** Name of the operation, e.g. `chat_physio`. */
+  spanName: string;
+}
+
+const SESSION_ID_RE = /^[A-Za-z0-9\-_~.@()!':|]{1,128}$/;
+
+/** Reads the Supabase user id from the request's JWT. Used for attribution only. */
+function userIdFromRequest(req: Request): string | undefined {
+  try {
+    const token = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
+    const payload = token.split('.')[1];
+    if (!payload) return undefined;
+    const b64 = payload.replace(/-/g, '+').replace(/_/g, '/');
+    const sub = JSON.parse(atob(b64.padEnd(Math.ceil(b64.length / 4) * 4, '='))).sub;
+    return typeof sub === 'string' && sub ? sub : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Builds the per-turn AI context. Call once per request, at the top of the turn. */
+export function aiContextFromRequest(
+  req: Request,
+  spanName: string,
+  sessionId?: unknown,
+): AiContext {
+  return {
+    distinctId: userIdFromRequest(req),
+    sessionId: typeof sessionId === 'string' && SESSION_ID_RE.test(sessionId) ? sessionId : null,
+    traceId: crypto.randomUUID(),
+    spanName,
+  };
+}
+
+/** Flattens messages for `$ai_input`. Image bytes are never sent to PostHog. */
+function messagesForCapture(messages: MessagePart[]): Array<{ role: string; content: string }> {
+  return messages.map((m) => ({
+    role: m.role,
+    content:
+      typeof m.content === 'string'
+        ? m.content
+        : m.content.map((p) => (p.type === 'text' ? p.text : '[image omitted]')).join('\n'),
+  }));
+}
+
+declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
+
+/** Fire-and-forget `$ai_generation` capture. Never throws, never blocks the response. */
+function recordGeneration(
+  ctx: AiContext | undefined,
+  props: Record<string, unknown>,
+): void {
+  if (!posthog || !ctx) return;
+  try {
+    posthog.capture({
+      distinctId: ctx.distinctId ?? crypto.randomUUID(),
+      event: '$ai_generation',
+      properties: {
+        $ai_trace_id: ctx.traceId,
+        $ai_session_id: ctx.sessionId,
+        $ai_span_name: ctx.spanName,
+        $ai_provider: 'anthropic',
+        $ai_base_url: 'https://api.anthropic.com',
+        $ai_request_url: ANTHROPIC_URL,
+        $ai_stream: false,
+        // Anonymous callers must not create a person profile per request.
+        ...(ctx.distinctId ? {} : { $process_person_profile: false }),
+        ...props,
+      },
+    });
+    // Edge isolates can stop right after the response; let the flush finish
+    // in the background without making the caller wait on it.
+    const flushing = posthog.flush().catch(() => {});
+    if (typeof EdgeRuntime !== 'undefined') EdgeRuntime.waitUntil(flushing);
+  } catch {
+    // Observability must never break an LLM call.
+  }
 }
 
 export interface LLMResponse {
@@ -160,15 +265,33 @@ export async function callLLM(opts: CallOptions): Promise<LLMResponse> {
     };
     if (system) body.system = system;
 
-    const resp = await fetch(ANTHROPIC_URL, {
-      method: 'POST',
-      headers: {
-        'x-api-key': apiKey,
-        'anthropic-version': ANTHROPIC_VERSION,
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify(body),
-    });
+    const startedAt = performance.now();
+    const captureBase = {
+      $ai_model: model,
+      $ai_input: messagesForCapture(opts.messages),
+      $ai_max_tokens: opts.maxTokens,
+    };
+
+    let resp: Response;
+    try {
+      resp = await fetch(ANTHROPIC_URL, {
+        method: 'POST',
+        headers: {
+          'x-api-key': apiKey,
+          'anthropic-version': ANTHROPIC_VERSION,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify(body),
+      });
+    } catch (err) {
+      recordGeneration(opts.posthog, {
+        ...captureBase,
+        $ai_latency: (performance.now() - startedAt) / 1000,
+        $ai_is_error: true,
+        $ai_error: err instanceof Error ? err.message : String(err),
+      });
+      throw err;
+    }
 
     if (resp.ok) {
       const data = (await resp.json()) as AnthropicResponse & { stop_reason?: string };
@@ -176,12 +299,29 @@ export async function callLLM(opts: CallOptions): Promise<LLMResponse> {
         .filter((b) => b.type === 'text' && typeof b.text === 'string')
         .map((b) => b.text)
         .join('');
+      const usageProps = {
+        $ai_input_tokens: data.usage?.input_tokens ?? 0,
+        $ai_output_tokens: data.usage?.output_tokens ?? 0,
+        $ai_stop_reason: data.stop_reason,
+        $ai_http_status: resp.status,
+        $ai_latency: (performance.now() - startedAt) / 1000,
+      };
       if (!text) {
         const types = (data.content ?? []).map((b) => b.type).join(',') || 'none';
-        throw new Error(
-          `Anthropic returned no text (model ${model}, stop_reason=${data.stop_reason ?? '?'}, blocks=${types})`,
-        );
+        const emptyMsg = `Anthropic returned no text (model ${model}, stop_reason=${data.stop_reason ?? '?'}, blocks=${types})`;
+        recordGeneration(opts.posthog, {
+          ...captureBase,
+          ...usageProps,
+          $ai_is_error: true,
+          $ai_error: emptyMsg,
+        });
+        throw new Error(emptyMsg);
       }
+      recordGeneration(opts.posthog, {
+        ...captureBase,
+        ...usageProps,
+        $ai_output_choices: [{ role: 'assistant', content: text }],
+      });
       return {
         text,
         usage: {
@@ -193,6 +333,13 @@ export async function callLLM(opts: CallOptions): Promise<LLMResponse> {
 
     const text = await resp.text();
     lastError = `Anthropic API ${resp.status} (model ${model}): ${text}`;
+    recordGeneration(opts.posthog, {
+      ...captureBase,
+      $ai_latency: (performance.now() - startedAt) / 1000,
+      $ai_http_status: resp.status,
+      $ai_is_error: true,
+      $ai_error: lastError,
+    });
     const modelUnavailable =
       resp.status === 404 || /not_found_error|model.*not found/i.test(text);
     const rateLimited = resp.status === 429 || /rate_limit_error/i.test(text);

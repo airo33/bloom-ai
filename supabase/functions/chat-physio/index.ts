@@ -6,6 +6,7 @@
 import { preflight, json } from '../_shared/cors.ts';
 import {
   callLLM,
+  aiContextFromRequest,
   CHAT_MODEL,
   FALLBACK_MODEL,
   VISION_MODEL,
@@ -23,6 +24,9 @@ interface RequestBody {
   image?: { base64: string; mimeType?: string };
   /** ISO 639-1 code: 'en', 'es', 'pt', 'de'. Falls back to English. */
   language?: string;
+  /** Optional conversation id from the client; groups chat turns into one
+   *  PostHog AI Observability session. */
+  sessionId?: string;
 }
 
 const MAX_HISTORY = 12;
@@ -165,6 +169,7 @@ Deno.serve(async (req: Request) => {
       // too-tight rate ceiling.
       fallbackModels: hasImage ? undefined : [FALLBACK_MODEL],
       maxTokens: hasImage ? 700 : 600,
+      posthog: aiContextFromRequest(req, 'chat_physio', body.sessionId),
       messages: [
         { role: 'system', content: buildSystem(body.plan, body.language) },
         ...history,

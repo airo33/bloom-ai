@@ -7,7 +7,13 @@
 // note instead of a fresh injury description.
 
 import { preflight, json } from '../_shared/cors.ts';
-import { callLLM, parseJsonFromLLM, PLAN_MODEL, FALLBACK_MODEL } from '../_shared/llm.ts';
+import {
+  callLLM,
+  parseJsonFromLLM,
+  aiContextFromRequest,
+  PLAN_MODEL,
+  FALLBACK_MODEL,
+} from '../_shared/llm.ts';
 
 interface RequestBody {
   plan: unknown;     // existing RehabPlan
@@ -102,6 +108,7 @@ Deno.serve(async (req: Request) => {
       model: MODEL,
       fallbackModels: [FALLBACK_MODEL],
       maxTokens: 12000,
+      posthog: aiContextFromRequest(req, 'adjust_plan'),
       messages: [
         { role: 'system', content: SYSTEM_PROMPT + languageDirective(body.language) },
         { role: 'user', content: buildPrompt(body) },
