@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Bloom AI — AI-guided injury recovery</title>
+  <title>Bloom — AI-guided injury recovery</title>
   <meta name="description" content="A personalized rehab plan for your specific injury, generated in minutes and adjusted by AI as your body responds." />
 
-  <meta property="og:title" content="Bloom AI — AI-guided injury recovery" />
+  <meta property="og:title" content="Bloom — AI-guided injury recovery" />
   <meta property="og:description" content="A phased rehab plan tailored to your injury. Adapts to your pain. Guided by AI." />
   <meta property="og:type" content="website" />
   <meta name="twitter:card" content="summary_large_image" />
@@ -73,7 +73,11 @@
     nav .links a { color: var(--tb); }
     @media (max-width: 520px) { nav .links { display: none; } }
 
-    .hero { text-align: center; padding: 40px 22px 72px; }
+    .hero {
+      display: grid; grid-template-columns: 1fr 320px; align-items: center;
+      gap: 56px; max-width: 1140px; margin: 0 auto;
+      padding: 56px 22px 80px;
+    }
     .hero .kicker {
       font-family: var(--sans); font-size: 11px; font-weight: 700;
       letter-spacing: 2px; text-transform: uppercase;
@@ -81,16 +85,50 @@
     }
     .hero h1 {
       font-family: var(--serif);
-      font-size: clamp(40px, 8vw, 68px);
+      font-size: clamp(40px, 6vw, 64px);
       font-weight: 600; line-height: 1.05;
       letter-spacing: -1.5px; color: var(--th);
-      max-width: 720px; margin: 0 auto 20px;
+      margin: 0 0 20px;
     }
     .hero h1 em { font-style: italic; font-weight: 500; color: var(--pu); }
     .hero p.lede {
       font-family: var(--sans); font-size: 18px;
       line-height: 1.6; color: var(--tb);
-      max-width: 560px; margin: 0 auto 32px;
+      max-width: 460px; margin: 0 0 32px;
+    }
+    @media (max-width: 900px) {
+      .hero { grid-template-columns: 1fr; text-align: center; padding: 40px 22px 56px; gap: 40px; }
+      .hero p.lede { margin: 0 auto 32px; }
+      .hero-phone { order: -1; }
+      .phone-frame { margin: 0 auto; }
+    }
+
+    .phone-frame {
+      position: relative; width: 280px; padding: 14px;
+      background: #0F0F12; border-radius: 46px;
+      box-shadow: 0 40px 80px -24px rgba(43,46,38,0.35), 0 12px 24px -12px rgba(43,46,38,0.25);
+    }
+    .phone-frame .notch {
+      position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+      width: 96px; height: 22px; background: #0F0F12; border-radius: 12px;
+      z-index: 2;
+    }
+    .phone-frame .screen {
+      position: relative; overflow: hidden; border-radius: 32px;
+      background: var(--bg); padding-top: 40px;
+    }
+    .phone-frame .screen img { width: 100%; display: block; }
+    .phone-frame .statusbar {
+      position: absolute; top: 0; left: 0; right: 0; height: 40px; z-index: 1;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 22px; color: var(--th);
+      font-family: var(--sans); font-weight: 600; font-size: 13px;
+    }
+    .statusbar-icons { display: flex; align-items: center; gap: 5px; }
+    .phone-frame .home-indicator {
+      width: 110px; height: 4px; border-radius: 3px;
+      background: #FFFFFF; opacity: 0.35;
+      margin: 10px auto 2px;
     }
     .cta-primary {
       display: inline-block;
@@ -102,6 +140,27 @@
     }
     .cta-primary:hover { text-decoration: none; opacity: 0.92; transform: translateY(-1px); }
     .cta-note { display: block; margin-top: 14px; font-size: 13px; color: var(--tm); }
+
+    /* Apple-style "Download on the App Store" badge. The `.disabled`
+       variant greys it out for the pre-launch period — swap to a real
+       <a href="https://apps.apple.com/..."> and drop `.disabled` the
+       moment the App Store listing is live. */
+    .appstore-badge {
+      display: inline-flex; align-items: center; gap: 10px;
+      background: #0F0F12; color: #FFFFFF;
+      padding: 11px 20px; border-radius: 13px;
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+    a.appstore-badge:hover { text-decoration: none; opacity: 0.92; transform: translateY(-1px); }
+    .appstore-badge.disabled { opacity: 0.45; filter: grayscale(0.4); cursor: default; }
+    .appstore-badge .as-logo { flex-shrink: 0; }
+    .appstore-badge .as-text { line-height: 1.15; text-align: left; }
+    .appstore-badge .as-small { font-size: 10px; font-family: var(--sans); }
+    .appstore-badge .as-big { font-size: 19px; font-weight: 700; letter-spacing: -0.3px; font-family: var(--sans); }
+    .cta-note-link {
+      display: block; margin-top: 16px; font-size: 13px;
+      font-weight: 600; color: var(--pu);
+    }
 
     .features {
       display: grid;
@@ -300,7 +359,7 @@
           <circle cx="16" cy="16" r="1.3" fill="#0F0F12"/>
         </svg>
       </div>
-      <span class="brand-name">Bloom AI</span>
+      <span class="brand-name">Bloom</span>
     </div>
     <div class="links">
       <a href="#how">How it works</a>
@@ -310,11 +369,38 @@
   </nav>
 
   <section class="hero">
-    <div class="kicker">AI-guided recovery · Bloom AI</div>
-    <h1>Recovery, <em>guided.</em></h1>
-    <p class="lede">A phased rehab plan tailored to your specific injury, generated in minutes and adjusted by AI as your body responds.</p>
-    <a href="#early-access" class="cta-primary">Get early access →</a>
-    <span class="cta-note">Android beta live · iOS coming soon</span>
+    <div class="hero-copy">
+      <div class="kicker">AI-guided recovery · Bloom</div>
+      <h1>Recovery, <em>guided.</em></h1>
+      <p class="lede">A phased rehab plan tailored to your specific injury, generated in minutes and adjusted by AI as your body responds.</p>
+      <div class="appstore-badge disabled" aria-disabled="true" title="Coming soon">
+        <svg class="as-logo" width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M16.365 1.43c0 1.14-.493 2.27-1.177 3.08-.744.9-1.99 1.57-2.987 1.57-.12 0-.24-.02-.312-.03-.015-.1-.045-.4-.045-.7 0-1.08.54-2.22 1.23-2.97.45-.46 1.41-1.01 2.7-1.33.085.37.106.645.106.9zM20.705 17.274c-.33.82-.722 1.615-1.185 2.37-.63 1.04-1.146 1.754-1.546 2.157-.615.63-1.275.96-1.98.99-.51.03-1.12-.14-1.83-.51-.71-.37-1.37-.555-1.97-.555-.63 0-1.3.195-2.02.57-.72.38-1.3.58-1.74.6-.66.03-1.33-.3-2.01-.99-.44-.44-.99-1.18-1.645-2.22-.73-1.17-1.33-2.52-1.8-4.05-.5-1.63-.75-3.21-.75-4.74 0-1.75.37-3.26 1.11-4.52.58-1.01 1.35-1.81 2.31-2.4a6.08 6.08 0 0 1 3.12-.93c.63 0 1.44.22 2.43.65.99.44 1.62.65 1.89.65.21 0 .9-.25 2.07-.77 1.11-.47 2.04-.66 2.8-.57 2.07.17 3.63 1 4.67 2.46-1.85 1.12-2.77 2.69-2.76 4.7.01 1.57.58 2.88 1.71 3.93.5.47 1.07.84 1.71 1.09-.14.4-.29.78-.46 1.15z"/>
+        </svg>
+        <div class="as-text">
+          <div class="as-small">Coming soon on the</div>
+          <div class="as-big">App Store</div>
+        </div>
+      </div>
+      <a href="#notify" class="cta-note-link">Get notified when it launches →</a>
+    </div>
+    <div class="hero-phone">
+      <div class="phone-frame">
+        <div class="notch"></div>
+        <div class="screen">
+          <div class="statusbar">
+            <span>9:41</span>
+            <span class="statusbar-icons">
+              <svg width="18" height="11" viewBox="0 0 18 11" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="0" y="6" width="3" height="5" rx="0.5" fill="currentColor"/><rect x="4.5" y="4" width="3" height="7" rx="0.5" fill="currentColor"/><rect x="9" y="2" width="3" height="9" rx="0.5" fill="currentColor"/><rect x="13.5" y="0" width="3" height="11" rx="0.5" fill="currentColor"/></svg>
+              <svg width="16" height="11" viewBox="0 0 16 11" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M8 2.2c2.1 0 4.1.8 5.6 2.2l-1.4 1.4C11 4.6 9.6 4 8 4s-3 .6-4.2 1.8L2.4 4.4C3.9 3 5.9 2.2 8 2.2zm0 3.3c1.1 0 2.1.4 2.9 1.1l-2.9 3-2.9-3c.8-.7 1.8-1.1 2.9-1.1z" fill="currentColor"/></svg>
+              <svg width="25" height="12" viewBox="0 0 25 12" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="1" y="1" width="20" height="10" rx="2.5" stroke="currentColor" stroke-opacity="0.4"/><rect x="2.5" y="2.5" width="17" height="7" rx="1.5" fill="currentColor"/><rect x="22" y="4" width="2" height="4" rx="1" fill="currentColor" fill-opacity="0.4"/></svg>
+            </span>
+          </div>
+          <img src="assets/app-screenshot-stats.jpg" alt="Bloom app showing a personalized recovery statistic during onboarding" />
+        </div>
+        <div class="home-indicator"></div>
+      </div>
+    </div>
   </section>
 
   <section class="section container">
@@ -380,26 +466,26 @@
     </div>
     <div class="pricing">
       <div class="price-card">
-        <h3>Weekly</h3>
-        <div class="amount">$7.99</div>
-        <div class="per">/ week</div>
+        <h3>Monthly</h3>
+        <div class="amount">$9.99</div>
+        <div class="per">/ month</div>
         <div class="trial">3-day free trial</div>
         <div class="note">Full access · Cancel anytime</div>
       </div>
       <div class="price-card popular">
         <div class="badge">Most popular</div>
-        <h3>Monthly</h3>
-        <div class="amount">$19.99</div>
-        <div class="per">/ month</div>
+        <h3>2 Months</h3>
+        <div class="amount">$14.99</div>
+        <div class="per">/ 2 months</div>
         <div class="trial">7-day free trial</div>
-        <div class="note">37% cheaper than weekly · Everything included</div>
+        <div class="note">$7.50/mo effective · 25% cheaper than monthly</div>
       </div>
       <div class="price-card">
-        <h3>Annual</h3>
-        <div class="amount">$49.99</div>
-        <div class="per">/ year</div>
+        <h3>6 Months</h3>
+        <div class="amount">$29.99</div>
+        <div class="per">/ 6 months</div>
         <div class="trial">14-day free trial</div>
-        <div class="note">$4.17/mo effective · Save 79% vs monthly</div>
+        <div class="note">$5.00/mo effective · Save 50% vs monthly</div>
       </div>
     </div>
   </section>
@@ -414,11 +500,11 @@
       <div class="faq-list">
         <div class="qa">
           <h4>Is this medical advice?</h4>
-          <p>No. Bloom AI is a wellness and education tool. It does not diagnose, treat, or replace professional medical care. AI-generated plans are general guidance grounded in published clinical protocols, not clinician-reviewed prescriptions for you personally. Always consult a qualified clinician about your injury.</p>
+          <p>No. Bloom is a wellness and education tool. It does not diagnose, treat, or replace professional medical care. AI-generated plans are general guidance grounded in published clinical protocols, not clinician-reviewed prescriptions for you personally. Always consult a qualified clinician about your injury.</p>
         </div>
         <div class="qa">
           <h4>Does it replace physical therapy?</h4>
-          <p>No. Live PT gives you hands-on assessment, gait analysis, and a therapeutic relationship — AI can't do those. Bloom AI is built for people who don't easily access PT (no insurance, long wait lists, remote areas), or want a structured plan between clinic visits.</p>
+          <p>No. Live PT gives you hands-on assessment, gait analysis, and a therapeutic relationship — AI can't do those. Bloom is built for people who don't easily access PT (no insurance, long wait lists, remote areas), or want a structured plan between clinic visits.</p>
         </div>
         <div class="qa">
           <h4>What if pain gets worse?</h4>
@@ -430,11 +516,11 @@
         </div>
         <div class="qa">
           <h4>Which platforms?</h4>
-          <p>Android beta available now. iOS coming later this year. Web version not planned — the daily reminders and pain log work best natively.</p>
+          <p>iPhone only, via the App Store. Web version not planned — the daily reminders and pain log work best natively.</p>
         </div>
         <div class="qa">
           <h4>How do I cancel a subscription?</h4>
-          <p>Cancel any time in your device's store account (Google Play). Cancellation takes effect at the end of your current billing period. Trials must be cancelled at least 24 hours before they end to avoid being charged.</p>
+          <p>Cancel any time from your iPhone: Settings → [your name] → Subscriptions → Bloom. Cancellation takes effect at the end of your current billing period. Trials must be cancelled at least 24 hours before they end to avoid being charged.</p>
         </div>
         <div class="qa">
           <h4>Is my data safe?</h4>
@@ -444,9 +530,9 @@
     </div>
   </section>
 
-  <section class="cta-band" id="early-access">
-    <h2>Join the waitlist</h2>
-    <p>First 500 get <strong style="color:#F5EFE7">3 months free</strong>.</p>
+  <section class="cta-band" id="notify">
+    <h2>Be the first to know</h2>
+    <p>We'll email you the moment Bloom is available on the App Store.</p>
     <form class="wl-form" id="wl-form" autocomplete="off" novalidate>
       <input
         type="email"
@@ -457,7 +543,7 @@
         autocomplete="email"
       />
       <input class="wl-hp" type="text" name="nickname" tabindex="-1" autocomplete="off" aria-hidden="true" />
-      <button type="submit" id="wl-btn">Save my spot</button>
+      <button type="submit" id="wl-btn">Notify me</button>
     </form>
     <div class="wl-status" id="wl-status" aria-live="polite"></div>
     <p class="wl-fineprint">One email at launch. No spam.</p>
@@ -492,7 +578,7 @@
         // Honeypot — bots typically fill every field. Silently succeed
         // so they don't retry, but do nothing.
         if (form.nickname && form.nickname.value) {
-          say("You're on the list. Watch your inbox in early October.", false);
+          say("You're on the list. We'll email you the moment it's live.", false);
           form.reset();
           return;
         }
@@ -517,7 +603,7 @@
           body: JSON.stringify({ email: email, source: detectSource() })
         }).then(function (res) {
           if (res.ok) {
-            say("You're on the list. Watch your inbox in early October.", false);
+            say("You're on the list. We'll email you the moment it's live.", false);
             form.reset();
             try { localStorage.setItem('bloom_wl', '1'); } catch (_) {}
           } else if (res.status === 409) {
@@ -531,7 +617,7 @@
           say("Network hiccup. Try again in a moment.", true);
         }).finally(function () {
           btn.disabled = false;
-          btn.textContent = 'Save my spot';
+          btn.textContent = 'Notify me';
         });
       });
 
@@ -539,7 +625,7 @@
       try {
         if (localStorage.getItem('bloom_wl') === '1') {
           form.style.display = 'none';
-          say("You're on the list. Watch your inbox in early October.", false);
+          say("You're on the list. We'll email you the moment it's live.", false);
         }
       } catch (_) {}
     })();
@@ -551,8 +637,8 @@
       <a href="terms.html">Terms</a>
       <a href="mailto:i.arturcompany@gmail.com">Contact</a>
     </div>
-    <div>© <span id="year">2026</span> Bloom AI. All rights reserved.</div>
-    <p class="disclaimer">Bloom AI is a wellness and education tool. It does not diagnose, treat, cure, or prevent any disease, and does not replace professional medical advice. Always consult a qualified clinician about your injury.</p>
+    <div>© <span id="year">2026</span> Bloom. All rights reserved.</div>
+    <p class="disclaimer">Bloom is a wellness and education tool. It does not diagnose, treat, cure, or prevent any disease, and does not replace professional medical advice. Always consult a qualified clinician about your injury.</p>
   </footer>
 
   <script>document.getElementById('year').textContent = new Date().getFullYear();</script>
