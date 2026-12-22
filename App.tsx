@@ -1,7 +1,7 @@
 import 'react-native-gesture-handler';
 import 'react-native-url-polyfill/auto';
 import './src/lib/textDefaults'; // monkey-patches RN <Text> to default to Hanken
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -91,7 +91,8 @@ function NotificationsBootstrap(): null {
   const notifications = useAppStore((s) => s.notifications);
   const reminderTimes = useAppStore((s) => s.reminderTimes);
   const language = useAppStore((s) => s.language);
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
+  const identifiedRef = useRef(false);
 
   useSyncBootstrap();
 
@@ -124,8 +125,25 @@ function NotificationsBootstrap(): null {
   // attached to the correct identity across re-installs.
   useEffect(() => {
     setIapUser(user?.id ?? null).catch(() => {});
-    identify(user?.id ?? null, user?.email ? { email: user.email } : undefined);
   }, [user]);
+
+  // Identify once per login (Supabase user id is the stable distinct id;
+  // email goes on the person, not the id) and reset on sign-out. Keyed on
+  // the id so token refreshes, which hand us a new `user` object, don't
+  // re-identify. Skips the initial session lookup and never-signed-in
+  // launches so we don't reset the anonymous id needlessly.
+  const userId = user?.id ?? null;
+  const userEmail = user?.email ?? null;
+  useEffect(() => {
+    if (authLoading) return;
+    if (userId) {
+      identify(userId, userEmail ? { email: userEmail } : undefined);
+      identifiedRef.current = true;
+    } else if (identifiedRef.current) {
+      identify(null);
+      identifiedRef.current = false;
+    }
+  }, [authLoading, userId, userEmail]);
 
   return null;
 }

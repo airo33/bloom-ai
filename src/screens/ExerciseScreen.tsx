@@ -23,6 +23,7 @@ import Button from '../components/Button';
 import Card from '../components/Card';
 import SectionLabel from '../components/SectionLabel';
 import FirstExerciseCelebration from '../components/FirstExerciseCelebration';
+import { track } from '../lib/analytics';
 import type { RootStackScreenProps } from '../navigation/types';
 
 export default function ExerciseScreen({
@@ -45,6 +46,13 @@ export default function ExerciseScreen({
   const handleToggle = () => {
     const willBeDone = !done;
     toggle(exercise!.id);
+    if (willBeDone) {
+      track('exercise_completed', {
+        category: exercise!.category,
+        source: 'exercise_screen',
+        is_first_ever: !firstExerciseCompleted,
+      });
+    }
     // Only fire the celebration on the FIRST-EVER completion (not on
     // uncheck, not on re-check after uncheck).
     if (willBeDone && !firstExerciseCompleted) {

@@ -22,6 +22,7 @@ import Constants from 'expo-constants';
 import { useTranslation } from 'react-i18next';
 import { useTheme, font } from '../theme';
 import { submitFeedback, type FeedbackCategory } from '../lib/api';
+import { track } from '../lib/analytics';
 
 interface CatOption {
   key: FeedbackCategory;
@@ -56,6 +57,7 @@ export default function FeedbackScreen() {
     setSending(true);
     try {
       await submitFeedback({ category, message: text, appVersion });
+      track('feedback_submitted', { category, length: text.length });
       Alert.alert(t('feedback.thanksTitle'), t('feedback.thanksBody'), [
         { text: t('common.ok'), onPress: () => nav.goBack() },
       ]);

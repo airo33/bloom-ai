@@ -12,6 +12,7 @@ import CategoryTile from '../components/CategoryTile';
 import SectionLabel from '../components/SectionLabel';
 import EmptyState from '../components/EmptyState';
 import { moodFor } from '../data/moods';
+import { track } from '../lib/analytics';
 import type { RootStackParamList } from '../navigation/types';
 import type { PlanPhase, WeekdayShort } from '../types/plan';
 
@@ -445,6 +446,9 @@ export default function ScheduleScreen() {
                         onPress={(e) => {
                           e.stopPropagation();
                           toggleExerciseDone(ex.id);
+                          if (!isDoneToday) {
+                            track('exercise_completed', { category: ex.category, source: 'schedule' });
+                          }
                         }}
                         style={{
                           width: 26,
