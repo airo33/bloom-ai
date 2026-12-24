@@ -38,10 +38,12 @@ export function useSyncBootstrap(): void {
   useEffect(() => {
     if (!hydrated || !user) {
       initialPullDone.current = false;
+      useAppStore.setState({ syncPulled: false });
       return;
     }
 
     let cancelled = false;
+    useAppStore.setState({ syncPulled: false });
 
     // 1. Pull cloud state into local on sign-in, then push straight back.
     //    The push matters for a brand-new account: onboarding now runs
@@ -50,11 +52,15 @@ export function useSyncBootstrap(): void {
     //    to overwrite them with. The subscribe-based push below only fires
     //    on *changes* after this point, so without this explicit push that
     //    pre-auth data would never reach the cloud.
+    //    RootNavigator waits on syncPulled before it ever computes a route,
+    //    so an existing subscriber's real tier is in the store before we
+    //    decide whether to show Subscription or Main (see RootNavigator.tsx).
     pullFromCloud(user.id)
       .catch((e) => console.warn('[sync] pull failed:', e))
       .finally(() => {
         if (cancelled) return;
         initialPullDone.current = true;
+        useAppStore.setState({ syncPulled: true });
         pushProfile(user.id).catch((e) => console.warn('[sync] initial profile push:', e));
         pushPlan(user.id).catch((e) => console.warn('[sync] initial plan push:', e));
       });

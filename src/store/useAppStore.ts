@@ -41,6 +41,11 @@ interface ProgressState {
 interface AppState {
   // Hydration / boot
   hydrated: boolean;
+  /** Has the post-sign-in cloud pull finished at least once for the
+   *  current session? Not persisted — resets to false on every sign-in
+   *  so navigation can wait for the real subscriptionTier/plan to arrive
+   *  instead of routing off whatever was last left in local state. */
+  syncPulled: boolean;
 
   // Profile + injury
   profile: UserProfile;
@@ -157,6 +162,7 @@ export const useAppStore = create<AppState>()(
   persist(
     (set, get) => ({
       hydrated: false,
+      syncPulled: false,
       profile: initialProfile,
       plan: null,
       progress: initialProgress,
@@ -181,6 +187,12 @@ export const useAppStore = create<AppState>()(
 
       setSubscription: (tier) =>
         set((s) => {
+          // 'trial' is only the no-purchase fallback (Skip, or a stale
+          // screen reached before the cloud tier has synced on sign-in).
+          // Never let it downgrade an already-active paid subscription.
+          if (tier === 'trial' && s.subscriptionTier && s.subscriptionTier !== 'trial') {
+            return {};
+          }
           // If the user already had a tier, this is an upgrade/change —
           // preserve recovery progress (day, streak, water, logs). The
           // initial-progress reset was always a no-op anyway because the

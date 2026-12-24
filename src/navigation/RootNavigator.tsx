@@ -30,13 +30,19 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 export default function RootNavigator() {
   const theme = useTheme();
   const hydrated = useAppStore((s) => s.hydrated);
+  const syncPulled = useAppStore((s) => s.syncPulled);
   const plan = useAppStore((s) => s.plan);
   const tier = useAppStore((s) => s.subscriptionTier);
   const auth = useAuth();
+  const isAuthenticated = !!auth.user;
 
-  // Wait for both Zustand hydration AND the initial auth lookup so we
-  // never flash the wrong stack.
-  if (!hydrated || auth.loading) {
+  // Wait for Zustand hydration, the initial auth lookup, AND (once signed
+  // in) the post-sign-in cloud pull. Without that last wait, an existing
+  // subscriber's local subscriptionTier can still be null/stale the instant
+  // auth.user flips — the stack below mounts off that stale tier and never
+  // re-routes once the real one arrives, stranding a paying subscriber on
+  // the paywall.
+  if (!hydrated || auth.loading || (isAuthenticated && !syncPulled)) {
     return (
       <View
         style={{
@@ -50,8 +56,6 @@ export default function RootNavigator() {
       </View>
     );
   }
-
-  const isAuthenticated = !!auth.user;
 
   // Onboarding (quiz + AI plan generation + the plan reveal) runs before an
   // account exists, so it doesn't depend on isAuthenticated at all — only
