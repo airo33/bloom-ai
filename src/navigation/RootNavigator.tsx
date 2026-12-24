@@ -9,8 +9,10 @@ import { useAuth } from '../lib/auth';
 
 import AuthScreen from '../screens/AuthScreen';
 import WelcomeScreen from '../screens/WelcomeScreen';
+import OnboardingSourceScreen from '../screens/OnboardingSourceScreen';
 import Onboarding1Screen from '../screens/Onboarding1Screen';
 import Onboarding2Screen from '../screens/Onboarding2Screen';
+import OnboardingStatsScreen from '../screens/OnboardingStatsScreen';
 import LoadingScreen from '../screens/LoadingScreen';
 import PlanScreen from '../screens/PlanScreen';
 import SubscriptionScreen from '../screens/SubscriptionScreen';
@@ -51,15 +53,20 @@ export default function RootNavigator() {
 
   const isAuthenticated = !!auth.user;
 
-  // Compute the start screen of the authenticated flow:
-  //   no plan       -> Welcome (run onboarding)
-  //   plan, no tier -> Plan    (show the plan, then prompt to subscribe)
-  //   else          -> Main
-  const authedInitial: keyof RootStackParamList = !plan
+  // Onboarding (quiz + AI plan generation + the plan reveal) runs before an
+  // account exists, so it doesn't depend on isAuthenticated at all — only
+  // the gate in front of it does:
+  //   no plan yet            -> Welcome (run onboarding)
+  //   plan, not signed in    -> Plan    (resume at the reveal; its CTA leads to Auth)
+  //   plan, signed in, no tier -> Subscription
+  //   else                   -> Main
+  const initialRoute: keyof RootStackParamList = !plan
     ? 'Welcome'
-    : !tier
+    : !isAuthenticated
       ? 'Plan'
-      : 'Main';
+      : !tier
+        ? 'Subscription'
+        : 'Main';
 
   return (
     <NavigationContainer
@@ -81,25 +88,34 @@ export default function RootNavigator() {
         // the new initialRouteName silently doesn't apply since it's only
         // honoured at mount time.
         key={auth.user?.id ?? 'anon'}
-        initialRouteName={isAuthenticated ? authedInitial : 'Auth'}
+        initialRouteName={initialRoute}
         screenOptions={{
           headerShown: false,
           contentStyle: { backgroundColor: theme.colors.bg },
         }}
       >
+        {/* Quiz -> AI plan generation -> plan reveal. Always registered,
+            regardless of auth, since it runs before an account exists and
+            is also how an already-signed-in user re-runs onboarding
+            (Profile -> Reset). None of these screens touch synced data. */}
+        <Stack.Group key="onboarding">
+          <Stack.Screen name="Welcome" component={WelcomeScreen} />
+          <Stack.Screen name="OnboardingSource" component={OnboardingSourceScreen} />
+          <Stack.Screen name="Onboarding1" component={Onboarding1Screen} />
+          <Stack.Screen name="Onboarding2" component={Onboarding2Screen} />
+          <Stack.Screen name="OnboardingStats" component={OnboardingStatsScreen} />
+          <Stack.Screen
+            name="Loading"
+            component={LoadingScreen}
+            options={{ gestureEnabled: false }}
+          />
+          <Stack.Screen name="Plan" component={PlanScreen} />
+        </Stack.Group>
+
         {isAuthenticated ? (
-          // Authenticated stack — all screens registered, initialRouteName
-          // picks where we land.
+          // Protected app — requires a real account, since these screens
+          // read/write synced cloud data.
           <Stack.Group key="authed">
-            <Stack.Screen name="Welcome" component={WelcomeScreen} />
-            <Stack.Screen name="Onboarding1" component={Onboarding1Screen} />
-            <Stack.Screen name="Onboarding2" component={Onboarding2Screen} />
-            <Stack.Screen
-              name="Loading"
-              component={LoadingScreen}
-              options={{ gestureEnabled: false }}
-            />
-            <Stack.Screen name="Plan" component={PlanScreen} />
             <Stack.Screen name="Subscription" component={SubscriptionScreen} />
             <Stack.Screen
               name="Main"
@@ -119,6 +135,7 @@ export default function RootNavigator() {
             <Stack.Screen name="Language" component={LanguageScreen} />
           </Stack.Group>
         ) : (
+          // Account-creation gate, reached from the Plan reveal's CTA.
           <Stack.Group key="auth">
             <Stack.Screen name="Auth" component={AuthScreen} />
           </Stack.Group>

@@ -43,11 +43,20 @@ export function useSyncBootstrap(): void {
 
     let cancelled = false;
 
-    // 1. Pull cloud state into local on sign-in
+    // 1. Pull cloud state into local on sign-in, then push straight back.
+    //    The push matters for a brand-new account: onboarding now runs
+    //    before sign-up, so the profile/plan it collected were already set
+    //    locally before this pull ever ran, and pullFromCloud finds nothing
+    //    to overwrite them with. The subscribe-based push below only fires
+    //    on *changes* after this point, so without this explicit push that
+    //    pre-auth data would never reach the cloud.
     pullFromCloud(user.id)
       .catch((e) => console.warn('[sync] pull failed:', e))
       .finally(() => {
-        if (!cancelled) initialPullDone.current = true;
+        if (cancelled) return;
+        initialPullDone.current = true;
+        pushProfile(user.id).catch((e) => console.warn('[sync] initial profile push:', e));
+        pushPlan(user.id).catch((e) => console.warn('[sync] initial plan push:', e));
       });
 
     // 2. Push deltas back. We watch the relevant slices and call a

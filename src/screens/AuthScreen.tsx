@@ -23,13 +23,14 @@ import {
   isAppleSignInAvailable,
 } from '../lib/auth';
 import { track } from '../lib/analytics';
+import type { RootStackScreenProps } from '../navigation/types';
 
 type Mode = 'signin' | 'signup';
 
-export default function AuthScreen() {
+export default function AuthScreen({ route }: RootStackScreenProps<'Auth'>) {
   const theme = useTheme();
   const { t } = useTranslation();
-  const [mode, setMode] = useState<Mode>('signin');
+  const [mode, setMode] = useState<Mode>(route.params?.initialMode ?? 'signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');

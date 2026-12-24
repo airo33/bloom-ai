@@ -5,10 +5,12 @@ import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import type { CompositeScreenProps } from '@react-navigation/native';
 
 export type RootStackParamList = {
-  Auth: undefined;
+  Auth: { initialMode?: 'signin' | 'signup' } | undefined;
   Welcome: undefined;
+  OnboardingSource: undefined;
   Onboarding1: undefined;
   Onboarding2: undefined;
+  OnboardingStats: undefined;
   Loading: undefined;
   Plan: undefined;
   Subscription: undefined;

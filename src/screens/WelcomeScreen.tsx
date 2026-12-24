@@ -7,11 +7,13 @@ import { useTranslation } from 'react-i18next';
 import Button from '../components/Button';
 import Logo from '../components/Logo';
 import { useTheme, font } from '../theme';
+import { useAuth } from '../lib/auth';
 import type { RootStackScreenProps } from '../navigation/types';
 
 export default function WelcomeScreen({ navigation }: RootStackScreenProps<'Welcome'>) {
   const theme = useTheme();
   const { t } = useTranslation();
+  const { user } = useAuth();
   const onPrimary = theme.scheme === 'dark' ? '#0A0A0A' : '#FFFFFF';
 
   return (
@@ -50,15 +52,17 @@ export default function WelcomeScreen({ navigation }: RootStackScreenProps<'Welc
         <View style={{ paddingHorizontal: 22, paddingTop: 8, paddingBottom: 12, gap: 10 }}>
           <Button
             title={t('welcome.cta')}
-            onPress={() => navigation.navigate('Onboarding1')}
+            onPress={() => navigation.navigate('OnboardingSource')}
             icon={<ArrowRight size={18} color={onPrimary} strokeWidth={2.5} />}
           />
-          <Button
-            title={t('welcome.haveAccount')}
-            variant="ghost"
-            onPress={() => navigation.navigate('Onboarding1')}
-            icon={<KeyRound size={16} color={theme.colors.tb} strokeWidth={2} />}
-          />
+          {!user && (
+            <Button
+              title={t('welcome.haveAccount')}
+              variant="ghost"
+              onPress={() => navigation.navigate('Auth', { initialMode: 'signin' })}
+              icon={<KeyRound size={16} color={theme.colors.tb} strokeWidth={2} />}
+            />
+          )}
         </View>
       </SafeAreaView>
     </View>

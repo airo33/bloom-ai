@@ -29,7 +29,7 @@ export default function Onboarding2Screen({
       return;
     }
     setProfile({ injury: trimmed });
-    navigation.navigate('Loading');
+    navigation.navigate('OnboardingStats');
   };
 
   const onPrimary = theme.scheme === 'dark' ? '#0A0A0A' : '#FFFFFF';
@@ -41,7 +41,7 @@ export default function Onboarding2Screen({
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <View style={{ paddingHorizontal: 22, paddingTop: 12, paddingBottom: 18 }}>
-          <ProgressBar steps={[true, true]} />
+          <ProgressBar steps={[true, true, true, false]} />
           <Text
             style={{
               fontSize: 11,
@@ -52,7 +52,7 @@ export default function Onboarding2Screen({
               marginBottom: 4,
             }}
           >
-            {t('onboarding.step2Label')}
+            {t('onboarding.stepLabelInjury')}
           </Text>
           <Text
             style={{

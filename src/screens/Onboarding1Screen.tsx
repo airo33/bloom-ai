@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { View, Text, ScrollView, Pressable, KeyboardAvoidingView, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ArrowRight } from 'lucide-react-native';
+import { ArrowLeft, ArrowRight } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import Button from '../components/Button';
 import Input from '../components/Input';
@@ -38,7 +38,7 @@ export default function Onboarding1Screen({
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <View style={{ paddingHorizontal: 22, paddingTop: 12, paddingBottom: 18 }}>
-          <ProgressBar steps={[true, false]} />
+          <ProgressBar steps={[true, true, false, false]} />
           <Text
             style={{
               fontSize: 11,
@@ -49,7 +49,7 @@ export default function Onboarding1Screen({
               marginBottom: 4,
             }}
           >
-            {t('onboarding.step1Label')}
+            {t('onboarding.stepLabelAbout')}
           </Text>
           <Text
             style={{
@@ -144,12 +144,22 @@ export default function Onboarding1Screen({
           </View>
         </ScrollView>
 
-        <View style={{ paddingHorizontal: 22, paddingBottom: 20 }}>
-          <Button
-            title={t('common.continue')}
-            onPress={onContinue}
-            icon={<ArrowRight size={18} color={onPrimary} strokeWidth={2.5} />}
-          />
+        <View style={{ paddingHorizontal: 22, paddingBottom: 20, flexDirection: 'row', gap: 10 }}>
+          <View style={{ flex: 0.42 }}>
+            <Button
+              title={t('onboarding.back')}
+              variant="secondary"
+              onPress={() => navigation.goBack()}
+              icon={<ArrowLeft size={16} color={theme.colors.th} strokeWidth={2.2} />}
+            />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Button
+              title={t('common.continue')}
+              onPress={onContinue}
+              icon={<ArrowRight size={18} color={onPrimary} strokeWidth={2.5} />}
+            />
+          </View>
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
