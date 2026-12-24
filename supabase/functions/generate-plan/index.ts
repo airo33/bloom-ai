@@ -7,6 +7,7 @@
 
 import { preflight, json } from '../_shared/cors.ts';
 import { callLLM, parseJsonFromLLM, PLAN_MODEL, FALLBACK_MODEL } from '../_shared/llm.ts';
+import { requireUser } from '../_shared/auth.ts';
 
 interface RequestBody {
   name?: string;
@@ -293,6 +294,9 @@ Deno.serve(async (req: Request) => {
     return json({ error: 'method not allowed' }, 405);
   }
 
+  const auth = await requireUser(req);
+  if (auth instanceof Response) return auth;
+
   let body: RequestBody;
   try {
     body = await req.json();
@@ -301,6 +305,12 @@ Deno.serve(async (req: Request) => {
   }
   if (!body.injury || typeof body.injury !== 'string' || body.injury.trim().length < 5) {
     return json({ error: 'injury description is required (min 5 chars)' }, 400);
+  }
+  if (body.injury.length > 2000) {
+    return json({ error: 'injury description is too long (max 2000 chars)' }, 400);
+  }
+  if (typeof body.name === 'string' && body.name.length > 100) {
+    return json({ error: 'name is too long (max 100 chars)' }, 400);
   }
 
   try {

@@ -8,3 +8,9 @@ verify_jwt = true
 
 [functions.chat-physio]
 verify_jwt = true
+
+[functions.adjust-plan]
+verify_jwt = true
+
+[functions.delete-account]
+verify_jwt = true

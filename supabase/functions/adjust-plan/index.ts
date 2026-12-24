@@ -8,6 +8,7 @@
 
 import { preflight, json } from '../_shared/cors.ts';
 import { callLLM, parseJsonFromLLM, PLAN_MODEL, FALLBACK_MODEL } from '../_shared/llm.ts';
+import { requireUser } from '../_shared/auth.ts';
 
 interface RequestBody {
   plan: unknown;     // existing RehabPlan
@@ -87,6 +88,9 @@ Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return preflight();
   if (req.method !== 'POST') return json({ error: 'method not allowed' }, 405);
 
+  const auth = await requireUser(req);
+  if (auth instanceof Response) return auth;
+
   let body: RequestBody;
   try {
     body = await req.json();
@@ -95,6 +99,9 @@ Deno.serve(async (req: Request) => {
   }
   if (!body.plan || !body.adjustment || body.adjustment.trim().length < 3) {
     return json({ error: 'plan and adjustment are required' }, 400);
+  }
+  if (body.adjustment.length > 2000) {
+    return json({ error: 'adjustment is too long (max 2000 chars)' }, 400);
   }
 
   try {

@@ -13,6 +13,7 @@ import {
   type MessageContent,
   type ImageContentPart,
 } from '../_shared/llm.ts';
+import { requireUser } from '../_shared/auth.ts';
 
 interface RequestBody {
   plan?: unknown;
@@ -108,6 +109,9 @@ Deno.serve(async (req: Request) => {
     return json({ error: 'method not allowed' }, 405);
   }
 
+  const auth = await requireUser(req);
+  if (auth instanceof Response) return auth;
+
   let body: RequestBody;
   try {
     body = await req.json();
@@ -125,6 +129,9 @@ Deno.serve(async (req: Request) => {
   const userMessage = typeof body.userMessage === 'string' ? body.userMessage : '';
   if (!userMessage.trim() && !hasImage) {
     return json({ error: 'userMessage is required' }, 400);
+  }
+  if (userMessage.length > 2000) {
+    return json({ error: 'message is too long (max 2000 chars)' }, 400);
   }
 
   const history: MessagePart[] = (body.history ?? [])
