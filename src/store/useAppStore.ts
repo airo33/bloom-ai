@@ -281,6 +281,13 @@ export const useAppStore = create<AppState>()(
           );
           const nextStreak = diff === 1 ? s.progress.streak + 1 : 1;
 
+          // A user who paged forward to preview a future week/day
+          // shouldn't still be parked there days later -- each new
+          // calendar day brings the Schedule tab back to "today".
+          // ScheduleScreen's week starts Monday, so convert JS's
+          // Sunday=0..Saturday=6 to Monday=0..Sunday=6.
+          const todayWeekdayIndex = (new Date().getDay() + 6) % 7;
+
           return {
             progress: {
               ...s.progress,
@@ -293,6 +300,8 @@ export const useAppStore = create<AppState>()(
                 { date: previousDate, glasses: s.progress.water },
               ],
               lastResetDate: today,
+              weekOffset: 0,
+              selectedDayIndex: todayWeekdayIndex,
             },
           };
         }),
