@@ -1,7 +1,7 @@
 # Privacy Policy
 
-**Last updated: May 29, 2026**
-**Effective date: May 29, 2026**
+**Last updated: December 24, 2026**
+**Effective date: December 24, 2026**
 
 This Privacy Policy describes how Bloom ("we", "us", "our", or the "Service") collects, uses, and shares information about you when you use our mobile application (the "App").
 
@@ -16,22 +16,24 @@ When you use Bloom, you provide us with:
 - **Account information** — email address and password (the password is stored only as a salted hash on our authentication provider; we never see it in plain text).
 - **Profile information** — your name, age, and self-reported pre-injury fitness level.
 - **Health information** — a free-text description of your injury or condition, daily pain ratings (0–10), mood selections, hydration counts, exercise completion checkmarks, and any notes you write in the journal.
-- **Subscription information** — your subscription tier (when you subscribe through the App Store or Google Play).
-- **Chat content** — messages you send to the AI Physio chat feature.
+- **Subscription information** — your subscription tier (when you subscribe through the App Store).
+- **Chat content** — messages you send to the AI Physio chat feature, and, if you choose to attach one, a photo of your injury (from your camera or photo library). A photo you attach is sent to our AI processor to answer that message and is not stored on our servers.
 
 ### 1.2 Information collected automatically
 
 - **Device information** — basic data such as operating system, app version, and device language, used to deliver appropriate content.
-- **Usage information** — which screens you visit and which features you use. We do not collect precise location or browsing history.
+- **Usage information** — which screens you visit and which features you use, collected via our analytics provider, PostHog (see Section 3). These events are counts and flags (e.g. "a journal entry was saved") — never your injury description, chat content, or the actual values you log (such as your pain rating). We do not collect precise location or browsing history.
 - **Notification preferences** — toggle states for in-app reminder categories (these stay on your device until you choose to sync).
 
 ### 1.3 Information we do NOT collect
 
 - Real-time location data
-- Camera, microphone, or photo library content
+- Microphone content
 - Contacts
 - Browsing history outside Bloom
 - Biometric identifiers (face, fingerprint)
+
+We only access your camera or photo library if you choose to attach an injury photo to a chat message (see 1.1) — never automatically, and never in the background.
 
 ## 2. How We Use Your Information
 
@@ -55,9 +57,10 @@ We share your data only with the service providers below, and only as needed to 
 | Provider | Purpose | Data shared |
 |---|---|---|
 | **Supabase (supabase.com)** | Authentication, database, file storage | Email, profile, plan, journal entries, completion records |
-| **Groq (groq.com)** | AI plan generation and chat completions | Your injury description, plan, recent chat history. NOT your name or email. |
+| **Anthropic (anthropic.com)** | AI plan generation and chat completions | Your injury description, plan, recent chat history, and an injury photo if you attach one. NOT your name or email. |
+| **PostHog (posthog.com)** | Product analytics | Anonymous, device-level usage events (screen views, feature usage counts) — not tied to your account or identity, and never your health data or message content |
 | **RevenueCat (revenuecat.com)** | Subscription management | An anonymized user identifier and subscription state |
-| **Apple App Store / Google Play** | Payment processing for subscriptions | Handled directly by the platform per their privacy policies |
+| **Apple App Store** | Payment processing for subscriptions | Handled directly by the platform per their privacy policies |
 
 These providers act as data processors on our behalf and are contractually bound to use your data only for the purposes listed above.
 

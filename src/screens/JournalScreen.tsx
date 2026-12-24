@@ -50,7 +50,6 @@ export default function JournalScreen({ navigation }: RootStackScreenProps<'Jour
       notes: notes.trim() || undefined,
     });
     track('journal_saved', {
-      pain,
       has_sleep: sleep !== null,
       has_energy: energy !== null,
       has_stress: stress !== null,
