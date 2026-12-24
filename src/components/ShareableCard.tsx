@@ -79,7 +79,7 @@ const ShareableCard = forwardRef<View, Props>(function ShareableCard(
               letterSpacing: -0.3,
             }}
           >
-            Bloom AI
+            Bloom
           </Text>
         </View>
         <Text

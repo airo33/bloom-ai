@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Bloom AI",
+    "name": "Bloom",
     "slug": "recova",
     "version": "1.9.0",
     "orientation": "portrait",
@@ -54,8 +54,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Bloom AI uses your photos so you can share an injury photo with the AI coach.",
-          "cameraPermission": "Bloom AI uses your camera so you can take an injury photo for the AI coach.",
+          "photosPermission": "Bloom uses your photos so you can share an injury photo with the AI coach.",
+          "cameraPermission": "Bloom uses your camera so you can take an injury photo for the AI coach.",
           "microphonePermission": false
         }
       ],

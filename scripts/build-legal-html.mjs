@@ -22,8 +22,8 @@ const SRC = path.join(ROOT, 'legal');
 const OUT = path.join(ROOT, 'docs');
 
 const PAGES = [
-  { md: 'privacy-policy.md', html: 'privacy.html', title: 'Privacy Policy · Bloom AI' },
-  { md: 'terms-of-service.md', html: 'terms.html', title: 'Terms of Service · Bloom AI' },
+  { md: 'privacy-policy.md', html: 'privacy.html', title: 'Privacy Policy · Bloom' },
+  { md: 'terms-of-service.md', html: 'terms.html', title: 'Terms of Service · Bloom' },
 ];
 
 function esc(s) {
@@ -216,7 +216,7 @@ function pageHtml(title, body) {
     <header class="brand">
       <div class="logo">M</div>
       <div>
-        <div class="brand-name">Bloom AI</div>
+        <div class="brand-name">Bloom</div>
         <div class="brand-sub">AI-guided recovery</div>
       </div>
     </header>
@@ -234,8 +234,8 @@ function pageHtml(title, body) {
 }
 
 const INDEX_BODY = `
-  <h1>Bloom AI — legal</h1>
-  <p>Bloom AI is an AI-guided recovery companion. The documents below describe how the app uses your data and the terms under which you may use it.</p>
+  <h1>Bloom — legal</h1>
+  <p>Bloom is an AI-guided recovery companion. The documents below describe how the app uses your data and the terms under which you may use it.</p>
   <ul>
     <li><a href="./privacy.html">Privacy Policy</a></li>
     <li><a href="./terms.html">Terms of Service</a></li>
