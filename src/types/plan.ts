@@ -61,6 +61,6 @@ export interface JournalLog {
   createdAt: string;          // ISO
 }
 
-export type SubscriptionTier = 'weekly' | 'monthly' | 'annual' | 'trial' | null;
+export type SubscriptionTier = 'monthly' | 'bimonthly' | 'semiannual' | 'trial' | null;
 
 export type FitnessLevel = 'Sedentary' | 'Moderate' | 'Athletic';

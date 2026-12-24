@@ -1,13 +1,13 @@
 // Subscription tier metadata — ported from prototype's `PD` object.
 // Used by SubscriptionScreen and the badge on Home.
 //
-// Pricing math (v1.2.2):
-//   Weekly  $7.99/wk  ≈ $32.0/mo effective
-//   Monthly $19.99/mo (37% off weekly)
-//   Annual  $49.99/yr ≈ $4.17/mo effective (87% off weekly, 79% off monthly)
+// Pricing math (v1.3.0):
+//   Monthly    $9.99/mo   (baseline)
+//   2 Months   $14.99     ≈ $7.50/mo effective (25% off monthly)
+//   6 Months   $29.99     ≈ $5.00/mo effective (50% off monthly)
 //
-// Trial lengths scale with commitment to nudge users toward annual:
-// 3d weekly, 7d monthly, 14d annual.
+// Trial lengths scale with commitment to nudge users toward 6 Months:
+// 3d monthly, 7d 2-months, 14d 6-months.
 
 import type { SubscriptionTier } from '../types/plan';
 
@@ -29,13 +29,13 @@ export interface TierData {
 }
 
 export const TIERS: Record<PaidTierId, TierData> = {
-  weekly: {
-    id: 'weekly',
-    name: 'Weekly',
-    price: '$7.99',
-    per: '/week',
+  monthly: {
+    id: 'monthly',
+    name: 'Monthly',
+    price: '$9.99',
+    per: '/month',
     cta: '🚀 Start 3-Day Trial',
-    note: '3 days free, then $7.99/week. Cancel anytime.',
+    note: '3 days free, then $9.99/month. Cancel anytime.',
     badgeLabel: '3-day trial',
     badgeBg: '#E3F2FD',
     badgeFg: '#0044AA',
@@ -48,42 +48,42 @@ export const TIERS: Record<PaidTierId, TierData> = {
       'Hydration tracker',
     ],
   },
-  monthly: {
-    id: 'monthly',
-    name: 'Monthly',
-    price: '$19.99',
-    per: '/month',
+  bimonthly: {
+    id: 'bimonthly',
+    name: '2 Months',
+    price: '$14.99',
+    per: '/2 months',
     cta: '🚀 Start 7-Day Trial',
-    note: '7 days free, then $19.99/month. Cancel anytime.',
+    note: '7 days free, then $14.99 every 2 months — $7.50/month effective. Cancel anytime.',
     badgeLabel: 'Most Popular',
     badgeBg: '#EEE9FF',
     badgeFg: '#5248C8',
     features: [
-      'Everything in Weekly',
+      'Everything in Monthly',
       'Progress analytics',
       'Priority support',
-      '37% cheaper than weekly',
+      '25% cheaper than monthly',
     ],
     popular: true,
   },
-  annual: {
-    id: 'annual',
-    name: 'Annual',
-    price: '$49.99',
-    per: '/year',
+  semiannual: {
+    id: 'semiannual',
+    name: '6 Months',
+    price: '$29.99',
+    per: '/6 months',
     cta: '🏆 Start 14-Day Trial',
-    note: '14 days free, then $49.99/year — $4.17/month effective. Cancel anytime.',
-    badgeLabel: 'Save 79%',
+    note: '14 days free, then $29.99 every 6 months — $5.00/month effective. Cancel anytime.',
+    badgeLabel: 'Save 50%',
     badgeBg: '#FFF0D4',
     badgeFg: '#8A4A00',
     features: [
-      'Everything in Monthly',
+      'Everything in 2 Months',
       '14-day free trial',
-      '$4.17/month effective',
+      '$5.00/month effective',
       'Best value over a recovery cycle',
     ],
     bestValue: true,
   },
 };
 
-export const TIER_ORDER: PaidTierId[] = ['weekly', 'monthly', 'annual'];
+export const TIER_ORDER: PaidTierId[] = ['monthly', 'bimonthly', 'semiannual'];

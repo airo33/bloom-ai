@@ -715,15 +715,15 @@ function ProfileHeader({ name, email, fitnessLevel, age, tier }: ProfileHeaderPr
   // subscription status reads at a glance.
   const tierStyle = (() => {
     switch (tier) {
-      case 'monthly':
-      case 'annual':
+      case 'bimonthly':
+      case 'semiannual':
         return {
-          label: tier === 'annual' ? t('profile.tierAnnual') : t('profile.tierMonthly'),
+          label: tier === 'semiannual' ? t('profile.tierSemiannual') : t('profile.tierBimonthly'),
           bg: theme.colors.pu,
           fg: onPrimary,
         };
-      case 'weekly':
-        return { label: t('profile.tierTrialWeekly'), bg: theme.colors.pl, fg: theme.colors.pt };
+      case 'monthly':
+        return { label: t('profile.tierTrialMonthly'), bg: theme.colors.pl, fg: theme.colors.pt };
       case 'trial':
         return { label: t('profile.tierTrial'), bg: theme.colors.card2, fg: theme.colors.tb };
       default:

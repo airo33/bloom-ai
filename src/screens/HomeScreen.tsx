@@ -31,9 +31,9 @@ import { detectAdaptation } from '../lib/planAdaptation';
 import type { RootStackParamList } from '../navigation/types';
 
 const SUB_TIER_BADGE_KEY = {
-  weekly: 'home.tierWeekly',
   monthly: 'home.tierMonthly',
-  annual: 'home.tierAnnual',
+  bimonthly: 'home.tierBimonthly',
+  semiannual: 'home.tierSemiannual',
   trial: 'home.tierTrial',
 } as const;
 
@@ -226,7 +226,7 @@ export default function HomeScreen() {
     : null;
   // Chat is part of all paid tiers per subscriptionTiers.ts; "trial" is the
   // skip-onboarding path which gets read-only access.
-  const isPaid = tier === 'weekly' || tier === 'monthly' || tier === 'annual';
+  const isPaid = tier === 'monthly' || tier === 'bimonthly' || tier === 'semiannual';
   const ctaIconColor = isPaid ? theme.colors.pt : theme.colors.tm;
 
   // Tap-to-toggle: tapping current count "unfills" it (mirrors prototype)

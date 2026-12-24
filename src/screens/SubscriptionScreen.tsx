@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, ScrollView, Pressable, ActivityIndicator, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { Crown, Check, Calendar, Star, Trophy, RefreshCcw } from 'lucide-react-native';
+import { Crown, Check, Star, Calendar, Trophy, RefreshCcw } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { useTheme, font } from '../theme';
 import { useAppStore } from '../store/useAppStore';
@@ -14,32 +14,37 @@ import { TIER_ORDER, type PaidTierId } from '../data/subscriptionTiers';
 // still comes from subscriptionTiers.ts, but every visible string is
 // resolved via t() so the screen flips with the language picker.
 const TIER_NAME_KEY: Record<PaidTierId, string> = {
-  weekly: 'subscription.tierWeeklyName',
   monthly: 'subscription.tierMonthlyName',
-  annual: 'subscription.tierAnnualName',
+  bimonthly: 'subscription.tierBimonthlyName',
+  semiannual: 'subscription.tierSemiannualName',
 };
 const TIER_PER_KEY: Record<PaidTierId, string> = {
-  weekly: 'subscription.perWeek',
   monthly: 'subscription.perMonth',
-  annual: 'subscription.perYear',
+  bimonthly: 'subscription.per2Months',
+  semiannual: 'subscription.per6Months',
+};
+const TIER_SUB_KEY: Record<PaidTierId, string> = {
+  monthly: 'subscription.subMonthly',
+  bimonthly: 'subscription.subBimonthly',
+  semiannual: 'subscription.subSemiannual',
 };
 const TIER_CTA_KEY: Record<PaidTierId, string> = {
-  weekly: 'subscription.ctaWeekly',
   monthly: 'subscription.ctaMonthly',
-  annual: 'subscription.ctaAnnual',
+  bimonthly: 'subscription.ctaBimonthly',
+  semiannual: 'subscription.ctaSemiannual',
 };
 const TIER_NOTE_KEY: Record<PaidTierId, string> = {
-  weekly: 'subscription.noteWeekly',
   monthly: 'subscription.noteMonthly',
-  annual: 'subscription.noteAnnual',
+  bimonthly: 'subscription.noteBimonthly',
+  semiannual: 'subscription.noteSemiannual',
 };
 const TIER_BADGE_KEY: Record<PaidTierId, string> = {
-  weekly: 'subscription.badgeWeekly',
   monthly: 'subscription.badgeMonthly',
-  annual: 'subscription.badgeAnnual',
+  bimonthly: 'subscription.badgeBimonthly',
+  semiannual: 'subscription.badgeSemiannual',
 };
 const TIER_FEATURES: Record<PaidTierId, string[]> = {
-  weekly: [
+  monthly: [
     'subscription.featFullPlan',
     'subscription.featSchedule',
     'subscription.featTracker',
@@ -47,14 +52,14 @@ const TIER_FEATURES: Record<PaidTierId, string[]> = {
     'subscription.featChat',
     'subscription.featHydration',
   ],
-  monthly: [
-    'subscription.featEverythingWeekly',
+  bimonthly: [
+    'subscription.featEverythingMonthly',
     'subscription.featAnalytics',
     'subscription.featPriority',
     'subscription.featCheaper',
   ],
-  annual: [
-    'subscription.featEverythingMonthly',
+  semiannual: [
+    'subscription.featEverythingBimonthly',
     'subscription.featTrial14',
     'subscription.featEffectiveRate',
     'subscription.featBestValue',
@@ -70,9 +75,9 @@ import {
 import type { RootStackScreenProps } from '../navigation/types';
 
 const TIER_ICON: Record<PaidTierId, React.FC<{ size: number; color: string; strokeWidth?: number }>> = {
-  weekly: Calendar,
-  monthly: Star,
-  annual: Trophy,
+  monthly: Calendar,
+  bimonthly: Star,
+  semiannual: Trophy,
 };
 
 export default function SubscriptionScreen({
@@ -325,11 +330,7 @@ export default function SubscriptionScreen({
                     </View>
                   </View>
                   <Text style={{ fontSize: 12, color: theme.colors.tm, marginTop: 3 }}>
-                    {id === 'weekly'
-                      ? t('subscription.subWeekly')
-                      : id === 'monthly'
-                      ? t('subscription.subMonthly')
-                      : t('subscription.subAnnualPrice', { price: item.priceString })}
+                    {t(TIER_SUB_KEY[id])}
                   </Text>
                 </View>
 
