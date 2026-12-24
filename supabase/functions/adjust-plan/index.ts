@@ -142,6 +142,7 @@ Deno.serve(async (req: Request) => {
 
     return json({ plan: parsed, usage: resp.usage, model: MODEL });
   } catch (err) {
-    return json({ error: err instanceof Error ? err.message : String(err) }, 500);
+    console.error('[adjust-plan] failed:', err instanceof Error ? err.message : String(err));
+    return json({ error: 'Failed to adjust your plan. Please try again.' }, 500);
   }
 });

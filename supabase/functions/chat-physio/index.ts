@@ -193,6 +193,7 @@ Deno.serve(async (req: Request) => {
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    return json({ error: message }, 500);
+    console.error('[chat-physio] failed:', message);
+    return json({ error: 'Failed to get a response. Please try again.' }, 500);
   }
 });

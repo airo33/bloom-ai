@@ -369,6 +369,10 @@ Deno.serve(async (req: Request) => {
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    return json({ error: message }, 500);
+    // Full detail (including Anthropic's raw error body / config diagnostics
+    // from callLLM) goes to the function logs only -- an untrusted caller
+    // doesn't need internal error text, just that it failed.
+    console.error('[generate-plan] failed:', message);
+    return json({ error: 'Failed to generate your plan. Please try again.' }, 500);
   }
 });
