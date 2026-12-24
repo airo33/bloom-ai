@@ -1,4 +1,5 @@
-// Supabase client — uses AsyncStorage for session persistence on the device.
+// Supabase client — session persistence uses LargeSecureStore (below):
+// the Keychain-backed encryption key plus an AsyncStorage-held ciphertext.
 // URL and anon key come from EXPO_PUBLIC_ env vars (set in .env).
 //
 // Defensive note: this module is loaded at app start. Anything that throws
@@ -8,7 +9,10 @@
 // with a clear error — much easier to debug than a generic launch crash.
 
 import 'react-native-url-polyfill/auto';
+import 'react-native-get-random-values';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as SecureStore from 'expo-secure-store';
+import * as aesjs from 'aes-js';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import Constants from 'expo-constants';
 
@@ -31,6 +35,59 @@ if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
   console.warn(
     '[supabase] EXPO_PUBLIC_SUPABASE_URL / EXPO_PUBLIC_SUPABASE_ANON_KEY missing.',
   );
+}
+
+// Supabase's session blob (access + refresh token, user metadata) can
+// exceed iOS Keychain's per-item size limit, so we can't just hand
+// expo-secure-store the raw session the way we do with AsyncStorage.
+// This is Supabase's own documented pattern for Expo: encrypt the blob
+// with a random per-key AES key, keep the (small) key in the Keychain,
+// and store only the (unbounded-size) ciphertext in AsyncStorage.
+class LargeSecureStore {
+  private async encrypt(key: string, value: string): Promise<string> {
+    const encryptionKey = crypto.getRandomValues(new Uint8Array(32));
+    const cipher = new aesjs.ModeOfOperation.ctr(encryptionKey, new aesjs.Counter(1));
+    const encryptedBytes = cipher.encrypt(aesjs.utils.utf8.toBytes(value));
+    await SecureStore.setItemAsync(key, aesjs.utils.hex.fromBytes(encryptionKey));
+    return aesjs.utils.hex.fromBytes(encryptedBytes);
+  }
+
+  private async decrypt(key: string, value: string): Promise<string | null> {
+    const encryptionKeyHex = await SecureStore.getItemAsync(key);
+    if (!encryptionKeyHex) return null;
+    const cipher = new aesjs.ModeOfOperation.ctr(
+      aesjs.utils.hex.toBytes(encryptionKeyHex),
+      new aesjs.Counter(1),
+    );
+    const decryptedBytes = cipher.decrypt(aesjs.utils.hex.toBytes(value));
+    return aesjs.utils.utf8.fromBytes(decryptedBytes);
+  }
+
+  async getItem(key: string): Promise<string | null> {
+    const encrypted = await AsyncStorage.getItem(key);
+    if (!encrypted) return null;
+    try {
+      return await this.decrypt(key, encrypted);
+    } catch (err) {
+      // Encryption key missing/corrupt (e.g. Keychain cleared independently
+      // of AsyncStorage) -- treat as no session rather than crash. Supabase
+      // will just require a fresh sign-in.
+      // eslint-disable-next-line no-console
+      console.warn('[supabase] session decrypt failed, clearing:', err);
+      await this.removeItem(key);
+      return null;
+    }
+  }
+
+  async removeItem(key: string): Promise<void> {
+    await AsyncStorage.removeItem(key);
+    await SecureStore.deleteItemAsync(key);
+  }
+
+  async setItem(key: string, value: string): Promise<void> {
+    const encrypted = await this.encrypt(key, value);
+    await AsyncStorage.setItem(key, encrypted);
+  }
 }
 
 const fetchWithTimeout: typeof fetch = (input, init) => {
@@ -65,7 +122,7 @@ try {
     SUPABASE_ANON_KEY ?? 'placeholder',
     {
       auth: {
-        storage: AsyncStorage,
+        storage: new LargeSecureStore(),
         autoRefreshToken: true,
         persistSession: true,
         detectSessionInUrl: false,
