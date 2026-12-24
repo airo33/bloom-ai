@@ -14,6 +14,7 @@ import {
   type ImageContentPart,
 } from '../_shared/llm.ts';
 import { requireUser } from '../_shared/auth.ts';
+import { checkRateLimit } from '../_shared/rateLimit.ts';
 
 interface RequestBody {
   plan?: unknown;
@@ -111,6 +112,11 @@ Deno.serve(async (req: Request) => {
 
   const auth = await requireUser(req);
   if (auth instanceof Response) return auth;
+
+  const allowed = await checkRateLimit(auth.userId, 'chat-physio', 40, 60);
+  if (!allowed) {
+    return json({ error: 'Too many requests. Please try again later.' }, 429);
+  }
 
   let body: RequestBody;
   try {

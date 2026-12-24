@@ -9,6 +9,7 @@
 import { preflight, json } from '../_shared/cors.ts';
 import { callLLM, parseJsonFromLLM, PLAN_MODEL, FALLBACK_MODEL } from '../_shared/llm.ts';
 import { requireUser } from '../_shared/auth.ts';
+import { checkRateLimit } from '../_shared/rateLimit.ts';
 
 interface RequestBody {
   plan: unknown;     // existing RehabPlan
@@ -90,6 +91,11 @@ Deno.serve(async (req: Request) => {
 
   const auth = await requireUser(req);
   if (auth instanceof Response) return auth;
+
+  const allowed = await checkRateLimit(auth.userId, 'adjust-plan', 15, 60);
+  if (!allowed) {
+    return json({ error: 'Too many requests. Please try again later.' }, 429);
+  }
 
   let body: RequestBody;
   try {
