@@ -22,11 +22,13 @@ import { useAppStore } from '../store/useAppStore';
 import { getCategory } from '../theme/categories';
 import { adjustPlan, archivePlan, ApiError } from '../lib/api';
 import { track } from '../lib/analytics';
+import { useAuth } from '../lib/auth';
 import type { RootStackScreenProps } from '../navigation/types';
 
 export default function PlanScreen({ navigation }: RootStackScreenProps<'Plan'>) {
   const theme = useTheme();
   const { t } = useTranslation();
+  const { user } = useAuth();
   const plan = useAppStore((s) => s.plan);
   const profile = useAppStore((s) => s.profile);
   const setPlan = useAppStore((s) => s.setPlan);
@@ -365,7 +367,14 @@ export default function PlanScreen({ navigation }: RootStackScreenProps<'Plan'>)
           </Text>
         </View>
 
-        <Button title={t('plan.choosePlan')} onPress={() => navigation.navigate('Subscription')} />
+        <Button
+          title={user ? t('plan.choosePlan') : t('plan.createAccountCta')}
+          onPress={() =>
+            user
+              ? navigation.navigate('Subscription')
+              : navigation.navigate('Auth', { initialMode: 'signup' })
+          }
+        />
         <View style={{ height: 10 }} />
         <Button
           title={t('plan.adjustPlanBtn')}
