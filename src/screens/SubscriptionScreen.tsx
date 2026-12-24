@@ -139,9 +139,7 @@ export default function SubscriptionScreen({
         return;
       }
       if (result.entitlementActive) {
-        // Without a customerInfo to inspect we default to monthly; the
-        // entitlement detail can be wired up later if needed.
-        setSubscription('monthly');
+        setSubscription(result.tier ?? 'monthly');
         navigation.replace('Main');
       } else {
         Alert.alert('No purchases', "We didn't find an active subscription on this account.");

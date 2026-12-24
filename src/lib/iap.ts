@@ -170,6 +170,9 @@ export interface PurchaseResult {
   userCancelled?: boolean;
   /** Raw error for diagnostic surfaces. */
   error?: string;
+  /** Tier actually granted, derived from RevenueCat's own product id.
+   *  Only meaningful when entitlementActive is true in real mode. */
+  tier?: PaidTierId;
 }
 
 /**
@@ -177,14 +180,31 @@ export interface PurchaseResult {
  * — the caller writes the tier into the local store as before.
  */
 export async function purchasePackage(item: OfferingPackage): Promise<PurchaseResult> {
-  if (mode !== 'real' || !item.rcPackage) {
+  if (mode !== 'real') {
     // Mock: pretend it succeeded.
     return { success: true, entitlementActive: true };
   }
 
+  if (!item.rcPackage) {
+    // Real mode but no RC package matched this tier -- a product-id
+    // mapping problem (App Store Connect / RC dashboard), never a
+    // legitimate "nothing to purchase" state. Must fail loudly: falling
+    // through to the mock "pretend success" path here would silently
+    // grant a free entitlement with no payment ever taken.
+    return {
+      success: false,
+      entitlementActive: false,
+      error: 'This plan is not available for purchase right now.',
+    };
+  }
+
   const purchases = loadPurchases();
   if (!purchases) {
-    return { success: true, entitlementActive: true };
+    return {
+      success: false,
+      entitlementActive: false,
+      error: 'Purchases are temporarily unavailable. Please try again later.',
+    };
   }
 
   try {
@@ -230,7 +250,13 @@ export async function restorePurchases(): Promise<PurchaseResult> {
   if (!purchases) return { success: true, entitlementActive: false };
   try {
     const customerInfo = await purchases.restorePurchases();
-    return { success: true, entitlementActive: hasProEntitlement(customerInfo) };
+    const active = hasProEntitlement(customerInfo);
+    const ent = customerInfo.entitlements.active[ENTITLEMENT_ID];
+    return {
+      success: true,
+      entitlementActive: active,
+      tier: active && ent ? tierFromProductId(ent.productIdentifier) : undefined,
+    };
   } catch (err) {
     return {
       success: false,
